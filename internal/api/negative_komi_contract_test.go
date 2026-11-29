@@ -11,7 +11,7 @@ import (
 
 func Test負のコミの対局が二連続パスで終局して往復できる(t *testing.T) {
 	server := newTestServer(t, fixedAnalyzer{move: "pass"})
-	created := createGameForTest(t, server.Handler(), `{"boardSize":9,"komi":-0.5,"aiLevel":1}`)
+	created := createGameForTest(t, server.Handler(), `{"boardSize":9,"komi":-0.5,"aiLevel":31}`)
 	var state gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 		t.Fatal(err)

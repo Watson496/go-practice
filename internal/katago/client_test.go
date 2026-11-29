@@ -1,14 +1,17 @@
 package katago
 
 import (
+	"bufio"
 	"context"
 	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
+	"go-practice/internal/coordinate"
 	"go-practice/internal/game"
 )
 
@@ -29,6 +32,13 @@ func TestKataGo補助プロセス(t *testing.T) {
 		fmt.Fprintf(os.Stderr, "解析規則が一致しません：%+v\n", input.Rules)
 		os.Exit(2)
 	}
+	if len(input.Moves) > 0 && (input.InitialPlayer != "W" ||
+		len(input.InitialStones) != 1 || input.InitialStones[0] != (move{"B", "C3"}) ||
+		len(input.Moves) != 1 || input.Moves[0] != (move{"W", "A1"}) ||
+		len(input.AnalyzeTurns) != 1 || input.AnalyzeTurns[0] != 1) {
+		fmt.Fprintf(os.Stderr, "開始手番・初期配置・着手列・解析対象手数が一致しません：%+v\n", input)
+		os.Exit(2)
+	}
 	currentPlayer := input.InitialPlayer
 	if currentPlayer == "" {
 		currentPlayer = "B"
@@ -42,18 +52,29 @@ func TestKataGo補助プロセス(t *testing.T) {
 	}
 	ownership := make([]float64, input.BoardXSize*input.BoardYSize)
 	selectedMove := "D4"
-	for _, played := range input.Moves {
-		if played[1] == selectedMove {
-			selectedMove = "pass"
-			break
-		}
-	}
 	output := map[string]any{
 		"id": input.ID, "turnNumber": len(input.Moves), "ownership": ownership,
 		"rootInfo": map[string]any{
 			"currentPlayer": currentPlayer, "scoreLead": 0, "winrate": 0.5, "visits": input.MaxVisits,
 		},
 		"moveInfos": []map[string]any{{"move": selectedMove, "visits": input.MaxVisits, "scoreLead": 0, "winrate": 0.5, "prior": 1, "pv": []string{selectedMove}}},
+	}
+	if profile := os.Getenv("GO_PRACTICE_KATAGO_EXPECTED_HUMAN_PROFILE"); profile != "" {
+		modelArg := slices.Index(os.Args, "-human-model")
+		if modelArg < 0 || modelArg+1 >= len(os.Args) || os.Args[modelArg+1] != "human" {
+			fmt.Fprintln(os.Stderr, "HumanSLモデルが起動引数に指定されていません")
+			os.Exit(2)
+		}
+		if input.OverrideSettings["humanSLProfile"] != profile || !input.IncludePolicy {
+			fmt.Fprintf(os.Stderr, "HumanSLのプロファイルまたは着手確率の要求が一致しません：%+v\n", input)
+			os.Exit(2)
+		}
+		policy := make([]float64, len(ownership)+1)
+		for coordinateName, weight := range map[string]float64{"D4": .499, "C3": .001, "A5": .5} {
+			point, _ := coordinate.Point(coordinateName, input.BoardXSize)
+			policy[point] = weight
+		}
+		output["policy"], output["humanPolicy"] = policy, policy
 	}
 	if err := json.NewEncoder(os.Stdout).Encode(output); err != nil {
 		fmt.Fprintln(os.Stderr, err)
@@ -69,7 +90,7 @@ func TestKataGoプロセスを介して局面を解析し着手を選ぶ(t *test
 	if err := os.WriteFile(helper, []byte(script), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	player := BeginnerPlayer{Options: Options{BinaryPath: helper, ModelPath: "model", ConfigPath: "config"}}
+	player := Player{Options: Options{BinaryPath: helper, ModelPath: "model", HumanModelPath: "human", ConfigPath: "config"}}
 	position, err := game.NewConfiguredSession("解析境界", 5, 5.5, 0)
 	if err != nil {
 		t.Fatal(err)
@@ -81,41 +102,40 @@ func TestKataGoプロセスを介して局面を解析し着手を選ぶ(t *test
 	if summary.Visits != 7 || summary.CurrentPlayer != "B" || len(summary.Ownership) != 25 || len(summary.Candidates) != 1 || summary.Candidates[0].Move != "D4" {
 		t.Fatalf("解析結果 = %+v", summary)
 	}
-	selection, err := SelectMoveDetails(context.Background(), player, position.Snapshot(), 1)
+	t.Setenv("GO_PRACTICE_KATAGO_EXPECTED_HUMAN_PROFILE", "rank_20k")
+	selection, err := SelectMoveDetails(context.Background(), player, position.Snapshot(), 31)
+	t.Setenv("GO_PRACTICE_KATAGO_EXPECTED_HUMAN_PROFILE", "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if selection.EngineMove != "D4" || selection.SelectedMove != "D4" || selection.AnalysisVisits != 50 {
+	if selection.EngineMove != "D4" || selection.SelectedMove != "D4" || selection.AnalysisVisits != rankedVisits {
 		t.Fatalf("着手選択 = %+v", selection)
 	}
 
-	for _, initialPlayer := range []string{"B", "W"} {
-		endgame, err := game.NewSessionWithSetup("終盤の解析境界"+initialPlayer, 5, 5.5, 0, nil, initialPlayer)
-		if err != nil {
-			t.Fatal(err)
-		}
-		for _, coordinate := range []string{
-			"A1", "E5", "C1", "C5", "E1", "A5", "B2", "D4", "D2",
-			"B4", "B1", "D5", "D1", "B5", "A2", "E4", "E2",
-		} {
-			if _, err := endgame.Play(coordinate); err != nil {
-				t.Fatalf("開始手番%sの終盤局面へ%sを追加できません：%v", initialPlayer, coordinate, err)
-			}
-		}
-		selection, err = SelectMoveDetails(context.Background(), player, endgame.Snapshot(), 1)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if selection.EngineMove != "pass" || selection.SelectedMove != "pass" || selection.AnalysisVisits != 50 {
-			t.Fatalf("開始手番%sの終盤の着手選択 = %+v", initialPlayer, selection)
-		}
+	if candidates := selection.Candidates(); len(candidates) != 2 || candidates[0].Coordinate != "D4" || candidates[1].Coordinate != "C3" {
+		t.Fatalf("天元を含む5路盤の初手候補 = %+v", candidates)
+	}
+
+	configured, err := game.NewSessionWithSetup("配置と開始手番の解析境界", 5, 5.5, 0, map[string]string{"C3": "B"}, "W")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := configured.Play("A1"); err != nil {
+		t.Fatal(err)
+	}
+	summary, err = player.AnalyzePosition(context.Background(), configured.Snapshot(), 7)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if summary.CurrentPlayer != "B" || summary.TurnNumber != 1 {
+		t.Fatalf("白番で開始した局面の解析結果 = %+v", summary)
 	}
 }
 
 func TestKataGoの解析結果を読み取る(t *testing.T) {
 	t.Parallel()
 
-	result, err := readResult(strings.NewReader("\n{\"id\":\"test\",\"turnNumber\":3}\n"))
+	result, err := scanResult(bufio.NewScanner(strings.NewReader("\n{\"id\":\"test\",\"turnNumber\":3}\n")))
 	if err != nil {
 		t.Fatalf("解析結果の読み取りでエラーが発生した：%v", err)
 	}
@@ -127,7 +147,7 @@ func TestKataGoの解析結果を読み取る(t *testing.T) {
 func Test解析結果の読取時にKataGoの診断行を除外する(t *testing.T) {
 	t.Parallel()
 
-	result, err := readResult(strings.NewReader("Engine ready\n{\"id\":\"test\",\"turnNumber\":3}\n"))
+	result, err := scanResult(bufio.NewScanner(strings.NewReader("Engine ready\n{\"id\":\"test\",\"turnNumber\":3}\n")))
 	if err != nil {
 		t.Fatalf("解析結果の読み取りでエラーが発生した：%v", err)
 	}
@@ -139,7 +159,7 @@ func Test解析結果の読取時にKataGoの診断行を除外する(t *testing
 func Test解析結果に含まれるKataGoのエラーを報告する(t *testing.T) {
 	t.Parallel()
 
-	_, err := readResult(strings.NewReader("{\"id\":\"test\",\"error\":\"bad query\"}\n"))
+	_, err := scanResult(bufio.NewScanner(strings.NewReader("{\"id\":\"test\",\"error\":\"bad query\"}\n")))
 	if err == nil {
 		t.Fatal("KataGoが拒否した解析結果を受け付けました")
 	}
@@ -150,7 +170,7 @@ func Test警告行を除外して解析結果を返す(t *testing.T) {
 
 	input := "{\"id\":\"test\",\"field\":\"focusMoves\",\"warning\":\"example warning\"}\n" +
 		"{\"id\":\"test\",\"rootInfo\":{},\"moveInfos\":[],\"turnNumber\":0}\n"
-	result, err := readResult(strings.NewReader(input))
+	result, err := scanResult(bufio.NewScanner(strings.NewReader(input)))
 	if err != nil {
 		t.Fatalf("解析結果の読み取りでエラーが発生した：%v", err)
 	}
@@ -187,7 +207,7 @@ func Test解析に使うファイルが変わると解析版も変わる(t *test
 			t.Fatal(err)
 		}
 	}
-	player := BeginnerPlayer{Options: Options{
+	player := Player{Options: Options{
 		BinaryPath:     binaryPath,
 		ModelPath:      modelPath,
 		ConfigPath:     configPath,
@@ -219,5 +239,24 @@ func Test解析に使うファイルが変わると解析版も変わる(t *test
 	}
 	if missing := player.AnalysisVersion(); strings.Contains(missing, configPath) || !strings.Contains(missing, "config:") || !strings.Contains(missing, ":unavailable") {
 		t.Fatalf("読めない解析ファイルが解析版に反映されていない：%q", missing)
+	}
+}
+
+func Test一括解析の応答を要求順に返す(t *testing.T) {
+	helper := filepath.Join(t.TempDir(), "katago-helper")
+	script := `#!/bin/sh
+IFS= read -r first
+IFS= read -r second
+printf '%s\n' 'Engine ready' '{"id":"first","warning":"解析中"}' '{"id":"second","turnNumber":2}' '{"id":"first","turnNumber":1}'
+`
+	if err := os.WriteFile(helper, []byte(script), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	responses, err := analyzeBatch(context.Background(), Options{BinaryPath: helper}, []query{{ID: "first"}, {ID: "second"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(responses) != 2 || responses[0]["id"] != "first" || responses[1]["id"] != "second" {
+		t.Fatalf("一括解析の応答 = %#v", responses)
 	}
 }

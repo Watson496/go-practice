@@ -35,7 +35,7 @@ func TestJSONは結果または取り消しなしで2つのパスの主分岐の
 	snapshot.TreeNodes = nodes
 	snapshot.CurrentNodeID, snapshot.MainLineNodeID = resultParentID, resultParentID
 	snapshot.Status, snapshot.Result, snapshot.ConsecutivePasses = "playing", nil, 0
-	record := importGameJSONRequest{SchemaVersion: userGameRecordSchemaVersion, RecordedAt: "2026-11-05T00:00:00Z", HumanColor: ptr("B"), AIColor: ptr("W"), AILevel: ptr(1), Game: snapshot}
+	record := importGameJSONRequest{SchemaVersion: userGameRecordSchemaVersion, RecordedAt: "2026-11-05T00:00:00Z", HumanColor: ptr("B"), AIColor: ptr("W"), AILevel: ptr(31), Game: snapshot}
 	contents, err := json.Marshal(record)
 	if err != nil {
 		t.Fatal(err)

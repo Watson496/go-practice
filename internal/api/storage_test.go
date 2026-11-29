@@ -57,7 +57,7 @@ func Test再起動後も削除した局面の識別情報を再利用しない(t
 	if err != nil {
 		t.Fatal(err)
 	}
-	created := createGameForTest(t, server.Handler(), `{"boardSize":9,"aiLevel":1}`)
+	created := createGameForTest(t, server.Handler(), `{"boardSize":9,"aiLevel":31}`)
 	var initial gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &initial); err != nil {
 		t.Fatal(err)
@@ -154,7 +154,7 @@ func TestKataGoの探索数が要求値と異なっても解析キャッシュ�
 	if err != nil {
 		t.Fatal(err)
 	}
-	created := createGameForTest(t, server.Handler(), `{"boardSize":9,"aiLevel":1}`)
+	created := createGameForTest(t, server.Handler(), `{"boardSize":9,"aiLevel":31}`)
 	var state gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 		t.Fatal(err)
@@ -179,7 +179,7 @@ func Test保存データに現在形式の全項目を必須とする(t *testing
 	if err != nil {
 		t.Fatal(err)
 	}
-	created := createGameForTest(t, server.Handler(), `{"boardSize":9,"aiLevel":1}`)
+	created := createGameForTest(t, server.Handler(), `{"boardSize":9,"aiLevel":31}`)
 	var state gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 		t.Fatal(err)
@@ -247,7 +247,7 @@ func TestAI思考中の永続的な削除が再起動後に戻らない(t *testi
 	if err != nil {
 		t.Fatal(err)
 	}
-	created := createGameForTest(t, server.Handler(), `{"boardSize":9,"aiLevel":1}`)
+	created := createGameForTest(t, server.Handler(), `{"boardSize":9,"aiLevel":31}`)
 	var state gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 		t.Fatal(err)
@@ -294,7 +294,7 @@ func Test永続サーバーは終了を元に戻した後に継続した対局�
 			if err != nil {
 				t.Fatal(err)
 			}
-			created := createGameForTest(t, server.Handler(), `{"boardSize":9,"aiLevel":1}`)
+			created := createGameForTest(t, server.Handler(), `{"boardSize":9,"aiLevel":31}`)
 			var state gameResponse
 			if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 				t.Fatal(err)
@@ -325,7 +325,7 @@ func Test不正な解析キャッシュを保存データの読み込みエラ�
 	if err != nil {
 		t.Fatal(err)
 	}
-	created := createGameForTest(t, server.Handler(), `{"boardSize":9,"aiLevel":1}`)
+	created := createGameForTest(t, server.Handler(), `{"boardSize":9,"aiLevel":31}`)
 	var response gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &response); err != nil {
 		t.Fatal(err)
@@ -370,7 +370,7 @@ func Test保存先の大文字拡張子を読み込みエラーとして報告�
 	if err != nil {
 		t.Fatal(err)
 	}
-	created := createGameForTest(t, server.Handler(), `{"boardSize":9,"aiLevel":1}`)
+	created := createGameForTest(t, server.Handler(), `{"boardSize":9,"aiLevel":31}`)
 	var response gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &response); err != nil {
 		t.Fatal(err)
@@ -404,7 +404,7 @@ func Test容量の大きい正しい保存ファイルを読み込む(t *testing
 	if err != nil {
 		t.Fatal(err)
 	}
-	created := createGameForTest(t, server.Handler(), `{"boardSize":9,"aiLevel":1}`)
+	created := createGameForTest(t, server.Handler(), `{"boardSize":9,"aiLevel":31}`)
 	var state gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 		t.Fatal(err)

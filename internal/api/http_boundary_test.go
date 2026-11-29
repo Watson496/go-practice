@@ -90,8 +90,8 @@ func Test文字を黙って置き換えるJSONを状態変更前に拒否する(
 		name string
 		body []byte
 	}{
-		{name: "不正なUTF-8バイト列", body: []byte(`{"boardSize":9,"name":"` + string([]byte{0xff}) + `","aiLevel":1}`)},
-		{name: "単独のサロゲート", body: []byte(`{"boardSize":9,"name":"\ud800","aiLevel":1}`)},
+		{name: "不正なUTF-8バイト列", body: []byte(`{"boardSize":9,"name":"` + string([]byte{0xff}) + `","aiLevel":31}`)},
+		{name: "単独のサロゲート", body: []byte(`{"boardSize":9,"name":"\ud800","aiLevel":31}`)},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			request := httptest.NewRequest(http.MethodPost, "/api/games", bytes.NewReader(test.body))
@@ -111,7 +111,7 @@ func Test文字を黙って置き換えるJSONを状態変更前に拒否する(
 
 func Test開始局面を削除できない(t *testing.T) {
 	handler := newTestServer(t, fixedAnalyzer{move: "pass"}).Handler()
-	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":1}`)
+	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":31}`)
 	var state gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 		t.Fatal(err)
@@ -124,7 +124,7 @@ func Test開始局面を削除できない(t *testing.T) {
 
 func Test変化削除で空と重複の確認が拒否される(t *testing.T) {
 	handler := newTestServer(t, fixedAnalyzer{move: "pass"}).Handler()
-	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":1}`)
+	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":31}`)
 	var state gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 		t.Fatal(err)
@@ -151,7 +151,7 @@ func Test変化削除で空と重複の確認が拒否される(t *testing.T) {
 
 func Test欠落しているメモ局面が不正なボディよりも優先される(t *testing.T) {
 	handler := newTestServer(t, fixedAnalyzer{move: "pass"}).Handler()
-	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":1}`)
+	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":31}`)
 	var state gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 		t.Fatal(err)
@@ -164,7 +164,7 @@ func Test欠落しているメモ局面が不正なボディよりも優先さ�
 
 func Testメモ更新は新旧のメモと重要な局面をすべて必要とする(t *testing.T) {
 	handler := newTestServer(t, fixedAnalyzer{move: "pass"}).Handler()
-	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":1}`)
+	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":31}`)
 	var state gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 		t.Fatal(err)
@@ -185,7 +185,7 @@ func Testメモ更新は新旧のメモと重要な局面をすべて必要と�
 
 func Test欠落した変化局面が不正なボディよりも優先される(t *testing.T) {
 	handler := newTestServer(t, fixedAnalyzer{move: "pass"}).Handler()
-	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":1}`)
+	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":31}`)
 	var state gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 		t.Fatal(err)
@@ -198,12 +198,12 @@ func Test欠落した変化局面が不正なボディよりも優先される(t
 
 func TestJSON本文とメモに文字数制限を適用する(t *testing.T) {
 	handler := newTestServer(t, fixedAnalyzer{move: "pass"}).Handler()
-	valid := `{"boardSize":9,"aiLevel":1}`
+	valid := `{"boardSize":9,"aiLevel":31}`
 	maximum := valid + strings.Repeat(" ", (10<<20)-len(valid))
 	assertStatus(t, performJSON(t, handler, http.MethodPost, "/api/games", maximum), http.StatusCreated)
 	assertStatus(t, performJSON(t, handler, http.MethodPost, "/api/games", maximum+" "), http.StatusRequestEntityTooLarge)
 
-	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":1}`)
+	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":31}`)
 	var state gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 		t.Fatal(err)
@@ -229,7 +229,7 @@ func TestKataGoの不正な解析値を保存前に拒否する(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			server := newTestServer(t, test.engine)
-			created := createGameForTest(t, server.Handler(), `{"boardSize":9,"aiLevel":1}`)
+			created := createGameForTest(t, server.Handler(), `{"boardSize":9,"aiLevel":31}`)
 			var state gameResponse
 			if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 				t.Fatal(err)
@@ -427,7 +427,7 @@ func Test局面数上限を超える対局操作は保存せず拒否する(t *t
 	snapshot.CurrentNodeID = "n1"
 	snapshot.MainLineNodeID = "n1"
 	snapshot.NextNodeNumber = 4096
-	server := newTestServer(t, fixedAnalyzer{move: "pass"})
+	server := newTestServer(t, fixedAnalyzer{move: "D4"})
 	for _, testCase := range []struct {
 		name       string
 		humanColor string
@@ -508,7 +508,7 @@ func TestJSONの媒体型を厳密に解析する(t *testing.T) {
 		{name: "壊れた引数", contentType: "application/json; charset", status: http.StatusUnsupportedMediaType},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			request := httptest.NewRequest(http.MethodPost, "/api/games", strings.NewReader(`{"boardSize":9,"aiLevel":1}`))
+			request := httptest.NewRequest(http.MethodPost, "/api/games", strings.NewReader(`{"boardSize":9,"aiLevel":31}`))
 			request.Header.Set("Content-Type", test.contentType)
 			response := httptest.NewRecorder()
 			handler.ServeHTTP(response, request)
@@ -547,7 +547,7 @@ func TestSGFの媒体型を厳密に解析する(t *testing.T) {
 
 func Test名前はSGFの空白だけを正規化する(t *testing.T) {
 	handler := newTestServer(t, fixedAnalyzer{move: "pass"}).Handler()
-	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":1}`)
+	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":31}`)
 	var state gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 		t.Fatal(err)
@@ -583,7 +583,7 @@ func Test名前はSGFの空白だけを正規化する(t *testing.T) {
 
 func TestメモのSGF空白を正規化する(t *testing.T) {
 	handler := newTestServer(t, fixedAnalyzer{move: "pass"}).Handler()
-	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":1}`)
+	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":31}`)
 	var state gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 		t.Fatal(err)
@@ -596,7 +596,7 @@ func TestメモのSGF空白を正規化する(t *testing.T) {
 
 func TestAIagent解析が探索数の境界を検査する(t *testing.T) {
 	handler := newTestServer(t, fixedAnalyzer{move: "pass"}).Handler()
-	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":1}`)
+	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":31}`)
 	var state gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 		t.Fatal(err)
@@ -616,7 +616,7 @@ func TestAIagent解析が探索数の境界を検査する(t *testing.T) {
 
 func TestAIagent解析が手順の上限を境界値で検査する(t *testing.T) {
 	handler := newTestServer(t, fixedAnalyzer{move: "pass"}).Handler()
-	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":1}`)
+	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":31}`)
 	var state gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 		t.Fatal(err)
@@ -646,7 +646,7 @@ func TestAIagent解析が手順の上限を境界値で検査する(t *testing.T
 
 func TestAIagent解析が占有点への着手を競合として返す(t *testing.T) {
 	handler := newTestServer(t, fixedAnalyzer{move: "pass"}).Handler()
-	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":1}`)
+	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":31}`)
 	var state gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 		t.Fatal(err)
@@ -667,7 +667,7 @@ func TestAIagent解析が占有点への着手を競合として返す(t *testin
 
 func TestKataGoの探索数ゼロを解析キャッシュの保存前に拒否する(t *testing.T) {
 	handler := newTestServer(t, zeroVisitAnalysisAnalyzer{fixedAnalyzer{move: "pass"}}).Handler()
-	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":1}`)
+	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":31}`)
 	var state gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 		t.Fatal(err)
@@ -692,7 +692,7 @@ func TestKataGoの探索数ゼロを解析キャッシュの保存前に拒否�
 
 func Test局面解析が探索数の境界を検査する(t *testing.T) {
 	handler := newTestServer(t, fixedAnalyzer{move: "pass"}).Handler()
-	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":1}`)
+	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":31}`)
 	var state gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 		t.Fatal(err)
@@ -719,7 +719,7 @@ func Test対局作成では盤サイズを必須にする(t *testing.T) {
 
 func Test局面解析では空の局面識別情報を拒否する(t *testing.T) {
 	handler := newTestServer(t, fixedAnalyzer{move: "pass"}).Handler()
-	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":1}`)
+	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":31}`)
 	var state gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 		t.Fatal(err)
@@ -734,7 +734,7 @@ func Test局面解析では空の局面識別情報を拒否する(t *testing.T)
 
 func TestAIagentの変化が入力局面の状態を使う(t *testing.T) {
 	handler := newTestServer(t, fixedAnalyzer{move: "pass"}).Handler()
-	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":1}`)
+	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":31}`)
 	var state gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 		t.Fatal(err)
@@ -763,7 +763,7 @@ func Test保存ファイルの内部識別子をユーザーへ表示しない(t
 	if err != nil {
 		t.Fatal(err)
 	}
-	created := createGameForTest(t, server.Handler(), `{"boardSize":9,"aiLevel":1}`)
+	created := createGameForTest(t, server.Handler(), `{"boardSize":9,"aiLevel":31}`)
 	var state gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 		t.Fatal(err)
@@ -834,7 +834,7 @@ func Test存在しないメソッドとパスの組でも許可ヘッダーを�
 
 func TestAIagentの変化は状態変更の前に長いタイトルを拒否する(t *testing.T) {
 	handler := newTestServer(t, fixedAnalyzer{move: "pass"}).Handler()
-	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":1}`)
+	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":31}`)
 	var state gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 		t.Fatal(err)
@@ -862,7 +862,7 @@ func TestJSON読み込みが長いメモを拒否する(t *testing.T) {
 	}
 	snapshot := session.Snapshot()
 	snapshot.RootProperties = append(snapshot.RootProperties, game.SGFProperty{Ident: "C", Values: []string{strings.Repeat("長", 4000+1)}})
-	record := importGameJSONRequest{SchemaVersion: "1", RecordedAt: "2026-11-05T00:00:00Z", HumanColor: ptr("B"), AIColor: ptr("W"), AILevel: ptr(1), Game: snapshot}
+	record := importGameJSONRequest{SchemaVersion: "1", RecordedAt: "2026-11-05T00:00:00Z", HumanColor: ptr("B"), AIColor: ptr("W"), AILevel: ptr(31), Game: snapshot}
 	contents, err := json.Marshal(record)
 	if err != nil {
 		t.Fatal(err)
@@ -896,7 +896,7 @@ func Test書き出しが上限内なら内部保存ファイルの大きさで�
 				snapshot.TreeNodes[index].Properties = []game.SGFProperty{{Ident: "C", Values: []string{note}}}
 			}
 		}
-		record := importGameJSONRequest{SchemaVersion: userGameRecordSchemaVersion, RecordedAt: recordedAt, HumanColor: ptr("B"), AIColor: ptr("W"), AILevel: ptr(1), Game: snapshot}
+		record := importGameJSONRequest{SchemaVersion: userGameRecordSchemaVersion, RecordedAt: recordedAt, HumanColor: ptr("B"), AIColor: ptr("W"), AILevel: ptr(31), Game: snapshot}
 		candidate, err := json.Marshal(record)
 		if err != nil {
 			t.Fatal(err)
@@ -957,7 +957,7 @@ func TestJSON読み込みが文章中のSGF空白を正規化する(t *testing.T
 		game.SGFProperty{Ident: "GN", Values: []string{"一 局"}},
 		game.SGFProperty{Ident: "C", Values: []string{"一\t二\u3000三"}},
 	)
-	record := importGameJSONRequest{SchemaVersion: "1", RecordedAt: "2026-11-05T00:00:00Z", Name: "一\n局", HumanColor: ptr("B"), AIColor: ptr("W"), AILevel: ptr(1), Game: snapshot}
+	record := importGameJSONRequest{SchemaVersion: "1", RecordedAt: "2026-11-05T00:00:00Z", Name: "一\n局", HumanColor: ptr("B"), AIColor: ptr("W"), AILevel: ptr(31), Game: snapshot}
 	contents, err := json.Marshal(record)
 	if err != nil {
 		t.Fatal(err)
@@ -970,7 +970,7 @@ func TestJSON読み込みが文章中のSGF空白を正規化する(t *testing.T
 
 func Test無効なAIの決定は状態変更の前に拒否される(t *testing.T) {
 	handler := newTestServer(t, zeroVisitAnalyzer{fixedAnalyzer{move: "D4"}}).Handler()
-	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":1,"humanColor":"W"}`)
+	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":31,"humanColor":"W"}`)
 	var state gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 		t.Fatal(err)

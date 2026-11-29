@@ -95,7 +95,7 @@ const (
 	MaximumAnalysisVisits       = 2000
 	DefaultAnalysisVisits       = 100
 	DefaultAgentAnalysisVisits  = 200
-	DefaultAILevel              = MinimumAILevel
+	DefaultAILevel              = ailevel.Default
 	DefaultHandicap             = 0
 	DefaultHumanColor           = "B"
 	MaximumAnalysisSequenceSize = 12

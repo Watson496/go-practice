@@ -18,7 +18,7 @@ func Test永続サーバーは不正な保存データを隔離する(t *testing
 	if err != nil {
 		t.Fatal(err)
 	}
-	created := createGameForTest(t, server.Handler(), `{"boardSize":9,"aiLevel":1}`)
+	created := createGameForTest(t, server.Handler(), `{"boardSize":9,"aiLevel":31}`)
 	var state gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 		t.Fatal(err)

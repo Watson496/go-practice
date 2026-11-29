@@ -8,12 +8,12 @@ import (
 )
 
 func Test記録した設定を内部表現へ変換する(t *testing.T) {
-	level, color := 4, "W"
+	level, color := 34, "W"
 	gotLevel, gotColor, err := Settings(&level, &color)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if gotLevel != 4 || gotColor != "W" {
+	if gotLevel != 34 || gotColor != "W" {
 		t.Fatalf("変換結果が一致しません：level=%d color=%q", gotLevel, gotColor)
 	}
 
@@ -27,7 +27,7 @@ func Test記録した設定を内部表現へ変換する(t *testing.T) {
 }
 
 func Test記録した設定の不正な値を拒否する(t *testing.T) {
-	invalidLevel, invalidColor := 5, "X"
+	invalidLevel, invalidColor := 60, "X"
 	if _, _, err := Settings(&invalidLevel, nil); err == nil {
 		t.Fatal("範囲外のAIレベルを受け付けました")
 	}
@@ -111,7 +111,7 @@ func TestJSONの対局記録を復元できる形へ準備する(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	level, humanColor, aiColor := 1, "B", "W"
+	level, humanColor, aiColor := 31, "B", "W"
 	prepared, err := PrepareJSON(JSONRecord{
 		SchemaVersion: JSONSchemaVersion,
 		RecordedAt:    "2026-11-17T01:00:00+09:00",
@@ -123,7 +123,7 @@ func TestJSONの対局記録を復元できる形へ準備する(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if prepared.Session.Snapshot().ID != "imported" || prepared.AILevel != 1 || prepared.HumanColor != "B" {
+	if prepared.Session.Snapshot().ID != "imported" || prepared.AILevel != 31 || prepared.HumanColor != "B" {
 		t.Fatalf("準備した記録が一致しません：%+v", prepared)
 	}
 }
@@ -135,7 +135,7 @@ func TestJSONの対局名と開始局面の対局名の不一致を拒否する(
 	}
 	snapshot := session.Snapshot()
 	snapshot.RootProperties = append(snapshot.RootProperties, game.SGFProperty{Ident: "GN", Values: []string{"別名"}})
-	level, humanColor, aiColor := 1, "B", "W"
+	level, humanColor, aiColor := 31, "B", "W"
 	_, err = PrepareJSON(JSONRecord{
 		SchemaVersion: JSONSchemaVersion,
 		RecordedAt:    "2026-11-17T01:00:00+09:00",

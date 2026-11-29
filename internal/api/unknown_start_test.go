@@ -28,7 +28,7 @@ func Test開始日時が不明の対局は読み込んだ時刻で並び再起�
 	}
 	handler := server.Handler()
 	dated := importSGFForTest(t, handler, "(;FF[4]SZ[9]DT[2000-01-01])")
-	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":1}`)
+	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":31}`)
 	var newGame gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &newGame); err != nil {
 		t.Fatal(err)

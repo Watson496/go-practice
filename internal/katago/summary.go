@@ -77,8 +77,8 @@ func summarize(result result, candidateLimit int) (Summary, error) {
 		if err != nil {
 			return Summary{}, err
 		}
+		candidate.ScoreLead = scoreForPlayer(candidate.ScoreLead, currentPlayer)
 		if currentPlayer == "W" {
-			candidate.ScoreLead = -candidate.ScoreLead
 			candidate.Winrate = 1 - candidate.Winrate
 		}
 		summary.Candidates = append(summary.Candidates, candidate)
@@ -270,4 +270,12 @@ func requiredStringSlice(object map[string]any, key string) ([]string, error) {
 		result = append(result, text)
 	}
 	return result, nil
+}
+
+// scoreForPlayer は黒視点の目差を指定した手番の視点に直す。
+func scoreForPlayer(score float64, player string) float64 {
+	if player == "W" {
+		return -score
+	}
+	return score
 }

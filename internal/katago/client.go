@@ -162,12 +162,6 @@ func analyzeBatch(ctx context.Context, options Options, queries []query) ([]resu
 	return results, nil
 }
 
-func readResult(reader io.Reader) (result, error) {
-	scanner := bufio.NewScanner(reader)
-	scanner.Buffer(make([]byte, 64*1024), 16*1024*1024)
-	return scanResult(scanner)
-}
-
 func scanResult(scanner *bufio.Scanner) (result, error) {
 	for scanner.Scan() {
 		line := scanner.Bytes()

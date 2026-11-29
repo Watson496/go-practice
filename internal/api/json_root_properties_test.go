@@ -24,7 +24,7 @@ func TestJSON取り込みは局面番号の整数オーバーフローを拒否�
 		RecordedAt:    "2023-01-01T00:00:00Z",
 		HumanColor:    ptr("B"),
 		AIColor:       ptr("W"),
-		AILevel:       ptr(1),
+		AILevel:       ptr(31),
 		Game:          snapshot,
 	}
 	contents, err := json.Marshal(record)
@@ -49,7 +49,7 @@ func TestJSON取り込みは着手のない局面の着手注釈を拒否する(
 		RecordedAt:    "2023-01-01T00:00:00Z",
 		HumanColor:    ptr("B"),
 		AIColor:       ptr("W"),
-		AILevel:       ptr(1),
+		AILevel:       ptr(31),
 		Game:          snapshot,
 	}
 	contents, err := json.Marshal(record)
@@ -77,7 +77,7 @@ func TestJSON取り込みは局面数の上限を超えた棋譜を拒否する(
 		RecordedAt:    "2023-01-01T00:00:00Z",
 		HumanColor:    ptr("B"),
 		AIColor:       ptr("W"),
-		AILevel:       ptr(1),
+		AILevel:       ptr(31),
 		Game:          snapshot,
 	}
 	contents, err := json.Marshal(record)
@@ -102,7 +102,7 @@ func TestJSON取り込みは完成形にない局面の識別情報を拒否す�
 		RecordedAt:    "2023-01-01T00:00:00Z",
 		HumanColor:    ptr("B"),
 		AIColor:       ptr("W"),
-		AILevel:       ptr(1),
+		AILevel:       ptr(31),
 		Game:          snapshot,
 	}
 	contents, err := json.Marshal(record)
@@ -156,7 +156,7 @@ func TestJSONが無効または競合する開始局面日付を拒否する(t *
 	} {
 		snapshot := session.Snapshot()
 		snapshot.RootProperties = append(snapshot.RootProperties, game.SGFProperty{Ident: "DT", Values: []string{test.date}})
-		record := importGameJSONRequest{SchemaVersion: userGameRecordSchemaVersion, RecordedAt: "2023-01-01T00:00:00Z", HumanColor: ptr("B"), AIColor: ptr("W"), AILevel: ptr(1), Game: snapshot}
+		record := importGameJSONRequest{SchemaVersion: userGameRecordSchemaVersion, RecordedAt: "2023-01-01T00:00:00Z", HumanColor: ptr("B"), AIColor: ptr("W"), AILevel: ptr(31), Game: snapshot}
 		contents, err := json.Marshal(record)
 		if err != nil {
 			t.Fatal(err)
@@ -184,7 +184,7 @@ func TestJSON開始局面日付は開始日時に含まれる時差を使用す�
 			}
 			snapshot := session.Snapshot()
 			snapshot.RootProperties = append(snapshot.RootProperties, game.SGFProperty{Ident: "DT", Values: []string{test.date}})
-			record := importGameJSONRequest{SchemaVersion: userGameRecordSchemaVersion, RecordedAt: test.recordedAt, HumanColor: ptr("B"), AIColor: ptr("W"), AILevel: ptr(1), Game: snapshot}
+			record := importGameJSONRequest{SchemaVersion: userGameRecordSchemaVersion, RecordedAt: test.recordedAt, HumanColor: ptr("B"), AIColor: ptr("W"), AILevel: ptr(31), Game: snapshot}
 			contents, err := json.Marshal(record)
 			if err != nil {
 				t.Fatal(err)

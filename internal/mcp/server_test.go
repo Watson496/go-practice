@@ -231,7 +231,7 @@ func Testツールから実際のアプリ機能を呼び出す(t *testing.T) {
 	input := strings.Join([]string{
 		`{"jsonrpc":"2.0","id":"準備","method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"test","version":"1"}}}`,
 		`{"jsonrpc":"2.0","method":"notifications/initialized"}`,
-		`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"create_game","arguments":{"boardSize":9,"komi":6.5,"aiLevel":2,"humanColor":"B"}}}`,
+		`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"create_game","arguments":{"boardSize":9,"komi":6.5,"aiLevel":32,"humanColor":"B"}}}`,
 		`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"list_games","arguments":{}}}`,
 	}, "\n") + "\n"
 	output, _ := runMCPTranscript(t, app.URL, input, "")
@@ -239,7 +239,7 @@ func Testツールから実際のアプリ機能を呼び出す(t *testing.T) {
 	if len(responses) != 3 || string(responses[1].ID) != "1" || string(responses[2].ID) != "2" || responses[1].Error != nil || responses[2].Error != nil {
 		t.Fatalf("要求 IDに対応するMCP応答 = %+v", responses)
 	}
-	for _, expected := range []string{`\"boardSize\":9`, `\"komi\":6.5`, `\"aiLevel\":2`} {
+	for _, expected := range []string{`\"boardSize\":9`, `\"komi\":6.5`, `\"aiLevel\":32`} {
 		if !strings.Contains(output, expected) {
 			t.Fatalf("MCP応答に%sがない：%s", expected, output)
 		}
@@ -277,8 +277,8 @@ func TestHTTPとMCPで同じ対局操作の結果が一致する(t *testing.T) {
 		}
 		return value
 	}
-	httpCreated := decode(callAPIJSON(t, app.Client(), http.MethodPost, app.URL+"/api/games", `{"boardSize":9,"komi":6.5,"aiLevel":2,"humanColor":"B"}`, http.StatusCreated))
-	mcpCreated := decode([]byte(callToolThroughRun(t, app.URL, "create_game", `{"boardSize":9,"komi":6.5,"aiLevel":2,"humanColor":"B"}`)))
+	httpCreated := decode(callAPIJSON(t, app.Client(), http.MethodPost, app.URL+"/api/games", `{"boardSize":9,"komi":6.5,"aiLevel":32,"humanColor":"B"}`, http.StatusCreated))
+	mcpCreated := decode([]byte(callToolThroughRun(t, app.URL, "create_game", `{"boardSize":9,"komi":6.5,"aiLevel":32,"humanColor":"B"}`)))
 	httpMoved := decode(callAPIJSON(t, app.Client(), http.MethodPost, app.URL+"/api/games/"+httpCreated.Game.ID+"/moves", `{"coordinate":"E5"}`, http.StatusOK))
 	mcpMoved := decode([]byte(callToolThroughRun(t, app.URL, "play_move", `{"gameId":"`+mcpCreated.Game.ID+`","coordinate":"E5"}`)))
 
@@ -296,7 +296,7 @@ func Test変更ツールが実APIの状態を変える(t *testing.T) {
 	}
 	app := httptest.NewServer(backend.Handler())
 	defer app.Close()
-	createdText := callToolThroughRun(t, app.URL, "create_game", `{"boardSize":9,"aiLevel":1,"humanColor":"B"}`)
+	createdText := callToolThroughRun(t, app.URL, "create_game", `{"boardSize":9,"aiLevel":31,"humanColor":"B"}`)
 	var state struct {
 		Game struct {
 			ID             string `json:"id"`
@@ -372,7 +372,7 @@ func Test変更ツールが実APIの状態を変える(t *testing.T) {
 		}
 	}
 
-	passGameText := callToolThroughRun(t, app.URL, "create_game", `{"boardSize":9,"aiLevel":1,"humanColor":"B"}`)
+	passGameText := callToolThroughRun(t, app.URL, "create_game", `{"boardSize":9,"aiLevel":31,"humanColor":"B"}`)
 	if err := json.Unmarshal([]byte(passGameText), &state); err != nil {
 		t.Fatal(err)
 	}
@@ -544,8 +544,8 @@ func Testツール引数をAPIと同じ値域で拒否する(t *testing.T) {
 	}{
 		{name: "create_game", arguments: `{"boardSize":8}`},
 		{name: "create_game", arguments: `{"boardSize":9.0}`},
-		{name: "create_game", arguments: `{"boardSize":9,"aiLevel":1e0}`},
-		{name: "create_game", arguments: `{"boardSize":9,"aiLevel":5}`},
+		{name: "create_game", arguments: `{"boardSize":9,"aiLevel":31e0}`},
+		{name: "create_game", arguments: `{"boardSize":9,"aiLevel":60}`},
 		{name: "create_game", arguments: `{"boardSize":9,"handicap":1}`},
 		{name: "create_game", arguments: `{"boardSize":9,"humanColor":"black"}`},
 		{name: "create_game", arguments: `{"boardSize":9,"komi":-100.1}`},

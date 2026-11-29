@@ -16,7 +16,7 @@ func Test対局作成とJSONおよびSGFの読み込みでコミを検証する(
 		request func() *httptest.ResponseRecorder
 	}{
 		"対局作成": {request: func() *httptest.ResponseRecorder {
-			return performJSON(t, server.Handler(), http.MethodPost, "/api/games", `{"boardSize":9,"komi":101,"aiLevel":1}`)
+			return performJSON(t, server.Handler(), http.MethodPost, "/api/games", `{"boardSize":9,"komi":101,"aiLevel":31}`)
 		}},
 		"JSON読み込み": {request: func() *httptest.ResponseRecorder {
 			session, err := game.NewConfiguredSession("json", 9, 7.5, 0)
@@ -26,7 +26,7 @@ func Test対局作成とJSONおよびSGFの読み込みでコミを検証する(
 			snapshot := session.Snapshot()
 			snapshot.Komi = -101
 			contents, err := json.Marshal(importGameJSONRequest{
-				SchemaVersion: "1", RecordedAt: "2026-11-04T00:00:00Z", HumanColor: ptr("B"), AIColor: ptr("W"), AILevel: ptr(1), Game: snapshot,
+				SchemaVersion: "1", RecordedAt: "2026-11-04T00:00:00Z", HumanColor: ptr("B"), AIColor: ptr("W"), AILevel: ptr(31), Game: snapshot,
 			})
 			if err != nil {
 				t.Fatal(err)
@@ -54,10 +54,10 @@ func Test対局作成とJSONおよびSGFの読み込みでコミを検証する(
 func Test丸めると0点5目になるコミを全入口で拒否する(t *testing.T) {
 	server := newTestServer(t, fixedAnalyzer{move: "pass"})
 	handler := server.Handler()
-	created := performJSON(t, handler, http.MethodPost, "/api/games", `{"boardSize":9,"komi":0.49999999999999999,"aiLevel":1}`)
+	created := performJSON(t, handler, http.MethodPost, "/api/games", `{"boardSize":9,"komi":0.49999999999999999,"aiLevel":31}`)
 	assertStatus(t, created, http.StatusBadRequest)
 
-	valid := createGameForTest(t, handler, `{"boardSize":9,"komi":0.5,"aiLevel":1}`)
+	valid := createGameForTest(t, handler, `{"boardSize":9,"komi":0.5,"aiLevel":31}`)
 	var exported map[string]any
 	if err := json.Unmarshal(valid.Body.Bytes(), &exported); err != nil {
 		t.Fatal(err)
@@ -71,7 +71,7 @@ func Test丸めると0点5目になるコミを全入口で拒否する(t *testi
 	if err != nil {
 		t.Fatal(err)
 	}
-	imported := performJSON(t, handler, http.MethodPost, "/api/games/import-json", `{"schemaVersion":"1","recordedAt":"2026-11-14T00:00:00Z","humanColor":"B","aiColor":"W","aiLevel":1,"game":`+string(gameData)+`}`)
+	imported := performJSON(t, handler, http.MethodPost, "/api/games/import-json", `{"schemaVersion":"1","recordedAt":"2026-11-14T00:00:00Z","humanColor":"B","aiColor":"W","aiLevel":31,"game":`+string(gameData)+`}`)
 	assertStatus(t, imported, http.StatusBadRequest)
 
 	sgfRequest := httptest.NewRequest(http.MethodPost, "/api/games/import", bytes.NewBufferString("(;FF[4]SZ[9]KM[0.49999999999999999])"))

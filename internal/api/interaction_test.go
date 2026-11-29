@@ -15,7 +15,7 @@ func Test画面操作の通知は存在する対象だけを受け付ける(t *t
 		t.Fatal(err)
 	}
 	handler := server.Handler()
-	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":1,"humanColor":"B"}`)
+	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":31,"humanColor":"B"}`)
 	var state gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 		t.Fatal(err)
@@ -33,7 +33,7 @@ func Test画面操作の通知は2分で失効する(t *testing.T) {
 	now := time.Date(2026, 11, 22, 10, 0, 0, 0, time.UTC)
 	server.now = func() time.Time { return now }
 	handler := server.Handler()
-	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":1,"humanColor":"B"}`)
+	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":31,"humanColor":"B"}`)
 	var state gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 		t.Fatal(err)
@@ -51,7 +51,7 @@ func Testメモ編集中は競合するAIagent操作だけを拒否する(t *tes
 		t.Fatal(err)
 	}
 	handler := server.Handler()
-	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":1,"humanColor":"B"}`)
+	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":31,"humanColor":"B"}`)
 	var state gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 		t.Fatal(err)
@@ -92,7 +92,7 @@ func TestModalと並べ替え中は対象が重なるAIagent操作を拒否す�
 		t.Fatal(err)
 	}
 	handler := server.Handler()
-	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":1,"humanColor":"B"}`)
+	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":31,"humanColor":"B"}`)
 	var state gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 		t.Fatal(err)
@@ -122,7 +122,7 @@ func Test変化の削除確認中は対象を変える操作だけを拒否す�
 		t.Fatal(err)
 	}
 	handler := server.Handler()
-	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":1,"humanColor":"B"}`)
+	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":31,"humanColor":"B"}`)
 	var state gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 		t.Fatal(err)
@@ -152,7 +152,7 @@ func Test変化の削除確認中は対象を変える操作だけを拒否す�
 func Test変化の削除確認中は対象を通る主分岐への変更を拒否する(t *testing.T) {
 	server := newTestServer(t, fixedAnalyzer{move: "pass"})
 	handler := server.Handler()
-	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":1,"humanColor":"B"}`)
+	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":31,"humanColor":"B"}`)
 	var state gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 		t.Fatal(err)

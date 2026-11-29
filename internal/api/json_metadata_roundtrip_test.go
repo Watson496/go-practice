@@ -14,7 +14,7 @@ func TestJSON付随情報の空白が安定した固定点に達し再起動す�
 		t.Fatal(err)
 	}
 	handler := server.Handler()
-	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":2,"humanColor":"B"}`)
+	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":32,"humanColor":"B"}`)
 	var state gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 		t.Fatal(err)

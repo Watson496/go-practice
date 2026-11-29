@@ -1248,7 +1248,7 @@ func Test標準入出力から変更と局面検討の実APIを呼ぶ(t *testing
 	}
 	app := httptest.NewServer(backend.Handler())
 	defer app.Close()
-	created := callAPIJSON(t, app.Client(), http.MethodPost, app.URL+"/api/games", `{"boardSize":9,"aiLevel":1,"humanColor":"B"}`, http.StatusCreated)
+	created := callAPIJSON(t, app.Client(), http.MethodPost, app.URL+"/api/games", `{"boardSize":9,"aiLevel":31,"humanColor":"B"}`, http.StatusCreated)
 	var state struct {
 		Game struct {
 			ID string `json:"id"`
@@ -1289,7 +1289,7 @@ func Test確認済みの部分木だけを削除する(t *testing.T) {
 	}
 	app := httptest.NewServer(backend.Handler())
 	defer app.Close()
-	created := callAPIJSON(t, app.Client(), http.MethodPost, app.URL+"/api/games", `{"boardSize":9,"aiLevel":1,"humanColor":"B"}`, http.StatusCreated)
+	created := callAPIJSON(t, app.Client(), http.MethodPost, app.URL+"/api/games", `{"boardSize":9,"aiLevel":31,"humanColor":"B"}`, http.StatusCreated)
 	var state struct {
 		Game struct {
 			ID            string `json:"id"`

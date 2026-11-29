@@ -121,7 +121,7 @@ func (analyzer blockingAnalyzer) AnalyzePosition(_ context.Context, position gam
 	return summary, nil
 }
 func (moveNumberAnalyzer) AnalyzePosition(_ context.Context, position game.Snapshot, visits int) (katago.Summary, error) {
-	moves := []string{"D5", "C5"}
+	moves := []string{"F5", "C5"}
 	move := moves[len(position.Moves)/2]
 	summary := validAnalysisSummary(position, visits)
 	summary.Candidates = []katago.CandidateSummary{{Move: move, Visits: visits, Prior: 1, Winrate: 0.5}}
@@ -164,7 +164,7 @@ func (analyzer fixedAnalyzer) AnalysisVersion() string {
 func Test対局APIで対局作成から着手と棋譜出力まで実行する(t *testing.T) {
 	server := newTestServer(t, fixedAnalyzer{move: "pass"})
 	handler := server.Handler()
-	created := createGameForTest(t, handler, `{"boardSize":9,"komi":7.5,"aiLevel":2}`)
+	created := createGameForTest(t, handler, `{"boardSize":9,"komi":7.5,"aiLevel":32}`)
 	if created.Code != http.StatusCreated {
 		t.Fatalf("対局作成状態コード = %d、本文 = %s", created.Code, created.Body.String())
 	}
@@ -172,7 +172,7 @@ func Test対局APIで対局作成から着手と棋譜出力まで実行する(t
 	if err := json.Unmarshal(created.Body.Bytes(), &response); err != nil {
 		t.Fatal(err)
 	}
-	if response.Game.BoardSize != 9 || response.Game.CurrentPlayer != "B" || value(response.AILevel) != 2 {
+	if response.Game.BoardSize != 9 || response.Game.CurrentPlayer != "B" || value(response.AILevel) != 32 {
 		t.Fatalf("想定外の対局：%+v", response)
 	}
 	if !bytes.Contains(created.Body.Bytes(), []byte(`"moves":[]`)) {
@@ -215,7 +215,7 @@ func Test対局APIで対局作成から着手と棋譜出力まで実行する(t
 
 func Test対局APIが無効な要求を拒否する(t *testing.T) {
 	handler := newTestServer(t, fixedAnalyzer{move: "pass"}).Handler()
-	invalidLevel := performJSON(t, handler, http.MethodPost, "/api/games", `{"boardSize":9,"aiLevel":5}`)
+	invalidLevel := performJSON(t, handler, http.MethodPost, "/api/games", `{"boardSize":9,"aiLevel":60}`)
 	if invalidLevel.Code != http.StatusBadRequest {
 		t.Fatalf("不正なレベルの状態コード = %d", invalidLevel.Code)
 	}
@@ -229,7 +229,7 @@ func Test対局APIが無効な要求を拒否する(t *testing.T) {
 func Test対局APIが保存済み対局の一覧を返す(t *testing.T) {
 	handler := newTestServer(t, fixedAnalyzer{move: "pass"}).Handler()
 	for _, size := range []int{9, 13} {
-		created := createGameForTest(t, handler, fmt.Sprintf(`{"boardSize":%d,"aiLevel":1}`, size))
+		created := createGameForTest(t, handler, fmt.Sprintf(`{"boardSize":%d,"aiLevel":31}`, size))
 		if created.Code != http.StatusCreated {
 			t.Fatal(created.Body.String())
 		}
@@ -254,7 +254,7 @@ func Test対局APIは保存された対局の名前を変更し名前を保持�
 	if err != nil {
 		t.Fatal(err)
 	}
-	created := createGameForTest(t, server.Handler(), `{"boardSize":9,"aiLevel":1}`)
+	created := createGameForTest(t, server.Handler(), `{"boardSize":9,"aiLevel":31}`)
 	var state gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 		t.Fatal(err)
@@ -343,7 +343,7 @@ func Test対局APIはSGF日付を開始日として使用する(t *testing.T) {
 
 func Test対局APIが書き出したJSONを新しい保存対局として読み込む(t *testing.T) {
 	handler := newTestServer(t, fixedAnalyzer{move: "pass"}).Handler()
-	createdResponse := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":2,"humanColor":"B"}`)
+	createdResponse := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":32,"humanColor":"B"}`)
 	if createdResponse.Code != http.StatusCreated {
 		t.Fatal(createdResponse.Body.String())
 	}
@@ -372,7 +372,7 @@ func Test対局APIが書き出したJSONを新しい保存対局として読み�
 	if err := json.Unmarshal(exportedResponse.Body.Bytes(), &exported); err != nil {
 		t.Fatal(err)
 	}
-	if exported.SchemaVersion != "1" || exported.RecordedAt == "" || value(exported.HumanColor) != "B" || value(exported.AIColor) != "W" || value(exported.AILevel) != 2 {
+	if exported.SchemaVersion != "1" || exported.RecordedAt == "" || value(exported.HumanColor) != "B" || value(exported.AIColor) != "W" || value(exported.AILevel) != 32 {
 		t.Fatalf("想定外のJSON書き出し結果：%+v", exported)
 	}
 	importedResponse := performJSON(t, handler, http.MethodPost, "/api/games/import-json", exportedResponse.Body.String())
@@ -386,7 +386,7 @@ func Test対局APIが書き出したJSONを新しい保存対局として読み�
 	if imported.Game.ID == played.Game.Game.ID {
 		t.Fatal("JSON読み込みで書き出し元の対局の識別情報が再利用された")
 	}
-	if value(imported.AILevel) != 2 || value(imported.HumanColor) != "B" || len(imported.Game.Moves) != 1 || imported.Game.Moves[0].Coordinate != "E5" {
+	if value(imported.AILevel) != 32 || value(imported.HumanColor) != "B" || len(imported.Game.Moves) != 1 || imported.Game.Moves[0].Coordinate != "E5" {
 		t.Fatalf("想定外のJSON読み込み結果：%+v", imported)
 	}
 }
@@ -399,7 +399,7 @@ func TestJSON読み込み後の着手で保留したAI着手を記録する(t *t
 	}
 	record := importGameJSONRequest{
 		SchemaVersion: "1", RecordedAt: "2026-10-20T00:00:00Z",
-		HumanColor: ptr("B"), AIColor: ptr("W"), AILevel: ptr(2), Game: session.Snapshot(),
+		HumanColor: ptr("B"), AIColor: ptr("W"), AILevel: ptr(32), Game: session.Snapshot(),
 	}
 	contents, err := json.Marshal(record)
 	if err != nil {
@@ -432,7 +432,7 @@ func TestJSON読み込み後の着手で保留したAI着手を記録する(t *t
 			decision = node.AIDecision
 		}
 	}
-	if decision == nil || decision.Level != 2 || decision.SelectedMove != "D4" {
+	if decision == nil || decision.Level != 32 || decision.SelectedMove != "D4" {
 		t.Fatalf("AI判断が記録されていない：%+v", decision)
 	}
 }
@@ -444,7 +444,7 @@ func Test対局APIが無効な棋譜ツリー結果を拒否する(t *testing.T)
 		"recordedAt":"2026-10-20T00:00:00Z",
 		"humanColor":"B",
 		"aiColor":"W",
-		"aiLevel":1,
+		"aiLevel":31,
 		"game":{
 			"id":"invalid-result",
 			"boardSize":9,
@@ -478,7 +478,7 @@ func Test対局APIが無効なJSON保存データ付随情報を拒否する(t *
 		t.Fatal(err)
 	}
 	valid := importGameJSONRequest{
-		SchemaVersion: "1", RecordedAt: "2026-10-20T00:00:00Z", HumanColor: ptr("B"), AIColor: ptr("W"), AILevel: ptr(1), Game: session.Snapshot(),
+		SchemaVersion: "1", RecordedAt: "2026-10-20T00:00:00Z", HumanColor: ptr("B"), AIColor: ptr("W"), AILevel: ptr(31), Game: session.Snapshot(),
 	}
 	tests := []struct {
 		name   string
@@ -508,7 +508,7 @@ func Test対局APIが無効なJSON保存データ付随情報を拒否する(t *
 }
 
 func Test対局APIが不明な結果フィールドを拒否する(t *testing.T) {
-	contents := `{"schemaVersion":"1","recordedAt":"2026-10-20T00:00:00Z","humanColor":"B","aiColor":"W","aiLevel":1,"game":{"id":"exported","boardSize":9,"rules":"chinese","komi":7.5,"handicap":0,"setupStones":{},"initialPlayer":"B","currentPlayer":"B","status":"finished","consecutivePasses":0,"moves":[],"stones":{},"captures":{"B":0,"W":0},"result":{"type":"points","cause":"recorded","winner":"B","margin":100,"scoreKnown":false,"imported":true},"treeNodes":[{"id":"root"}],"currentNodeId":"root","mainLineNodeId":"root","nextNodeNumber":1}}`
+	contents := `{"schemaVersion":"1","recordedAt":"2026-10-20T00:00:00Z","humanColor":"B","aiColor":"W","aiLevel":31,"game":{"id":"exported","boardSize":9,"rules":"chinese","komi":7.5,"handicap":0,"setupStones":{},"initialPlayer":"B","currentPlayer":"B","status":"finished","consecutivePasses":0,"moves":[],"stones":{},"captures":{"B":0,"W":0},"result":{"type":"points","cause":"recorded","winner":"B","margin":100,"scoreKnown":false,"imported":true},"treeNodes":[{"id":"root"}],"currentNodeId":"root","mainLineNodeId":"root","nextNodeNumber":1}}`
 	response := performJSON(t, newTestServer(t, fixedAnalyzer{move: "pass"}).Handler(), http.MethodPost, "/api/games/import-json", contents)
 	if response.Code != http.StatusBadRequest {
 		t.Fatalf("応答状態コード = %d、本文 = %s", response.Code, response.Body.String())
@@ -547,7 +547,7 @@ func Test対局APIの読み込みエラーで局面の識別情報を公開し�
 	snapshot := session.Snapshot()
 	snapshot.TreeNodes = append(snapshot.TreeNodes, game.TreeNode{ID: "ユーザーが指定した秘密のID", ParentID: "存在しない親"})
 	record := importGameJSONRequest{
-		SchemaVersion: "1", RecordedAt: "2026-11-04T00:00:00Z", HumanColor: ptr("B"), AIColor: ptr("W"), AILevel: ptr(1), Game: snapshot,
+		SchemaVersion: "1", RecordedAt: "2026-11-04T00:00:00Z", HumanColor: ptr("B"), AIColor: ptr("W"), AILevel: ptr(31), Game: snapshot,
 	}
 	contents, err := json.Marshal(record)
 	if err != nil {
@@ -581,7 +581,7 @@ func Test対局APIが点数の内訳のないSGF由来のJSONを再読み込み�
 		t.Fatal(err)
 	}
 	record, err := json.Marshal(importGameJSONRequest{
-		SchemaVersion: "1", RecordedAt: imported.StartedAt, ImportedAt: imported.ImportedAt, Name: imported.Name, HumanColor: ptr("B"), AIColor: ptr("W"), AILevel: ptr(1), Game: imported.Game,
+		SchemaVersion: "1", RecordedAt: imported.StartedAt, ImportedAt: imported.ImportedAt, Name: imported.Name, HumanColor: ptr("B"), AIColor: ptr("W"), AILevel: ptr(31), Game: imported.Game,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -602,7 +602,7 @@ func Test対局APIが点数の内訳のないSGF由来のJSONを再読み込み�
 
 func Test対局APIは明示的なゼロコミを保持する(t *testing.T) {
 	handler := newTestServer(t, fixedAnalyzer{move: "pass"}).Handler()
-	created := createGameForTest(t, handler, `{"boardSize":9,"komi":0,"aiLevel":1}`)
+	created := createGameForTest(t, handler, `{"boardSize":9,"komi":0,"aiLevel":31}`)
 	var response gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &response); err != nil {
 		t.Fatal(err)
@@ -614,7 +614,7 @@ func Test対局APIは明示的なゼロコミを保持する(t *testing.T) {
 
 func Test対局APIは置き碁の石を配置して白を開始手番にする(t *testing.T) {
 	handler := newTestServer(t, fixedAnalyzer{move: "E5"}).Handler()
-	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":2,"handicap":2}`)
+	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":32,"handicap":2}`)
 	if created.Code != http.StatusCreated {
 		t.Fatalf("応答状態コード = %d、本文 = %s", created.Code, created.Body.String())
 	}
@@ -642,8 +642,8 @@ func Test対局APIは置き碁の石を配置して白を開始手番にする(t
 func Test対局APIは盤サイズを超える置石を保存しない(t *testing.T) {
 	handler := newTestServer(t, fixedAnalyzer{move: "pass"}).Handler()
 	for _, body := range []string{
-		`{"boardSize":5,"aiLevel":1,"handicap":6}`,
-		`{"boardSize":6,"aiLevel":1,"handicap":5}`,
+		`{"boardSize":5,"aiLevel":31,"handicap":6}`,
+		`{"boardSize":6,"aiLevel":31,"handicap":5}`,
 	} {
 		response := performJSON(t, handler, http.MethodPost, "/api/games", body)
 		if response.Code != http.StatusBadRequest {
@@ -658,7 +658,7 @@ func Test対局APIは盤サイズを超える置石を保存しない(t *testing
 
 func Test人が白なら対局APIでAIが先着手する(t *testing.T) {
 	handler := newTestServer(t, fixedAnalyzer{move: "E5"}).Handler()
-	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":2,"humanColor":"W"}`)
+	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":32,"humanColor":"W"}`)
 	if created.Code != http.StatusCreated {
 		t.Fatalf("応答状態コード = %d、本文 = %s", created.Code, created.Body.String())
 	}
@@ -685,7 +685,7 @@ func Test人が白なら対局APIでAIが先着手する(t *testing.T) {
 
 func Test対局APIで投了する(t *testing.T) {
 	handler := newTestServer(t, fixedAnalyzer{move: "pass"}).Handler()
-	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":1}`)
+	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":31}`)
 	var gameState gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &gameState); err != nil {
 		t.Fatal(err)
@@ -704,7 +704,7 @@ func Test対局APIで投了する(t *testing.T) {
 
 func Test局面移動で投了結果を復元する(t *testing.T) {
 	handler := newTestServer(t, fixedAnalyzer{move: "pass"}).Handler()
-	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":1}`)
+	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":31}`)
 	var state gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 		t.Fatal(err)
@@ -764,7 +764,7 @@ func Test局面移動で投了結果を復元する(t *testing.T) {
 
 func Test対局APIがAIの応手を適用する(t *testing.T) {
 	handler := newTestServer(t, fixedAnalyzer{move: "D5"}).Handler()
-	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":3}`)
+	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":33}`)
 	var gameState gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &gameState); err != nil {
 		t.Fatal(err)
@@ -790,8 +790,8 @@ func Test対局APIがAIの応手を適用する(t *testing.T) {
 }
 
 func Test対局APIはAI応答を延期および再開できる(t *testing.T) {
-	handler := newTestServer(t, fixedAnalyzer{move: "D5"}).Handler()
-	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":3,"humanColor":"W"}`)
+	handler := newTestServer(t, fixedAnalyzer{move: "F5"}).Handler()
+	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":33,"humanColor":"W"}`)
 	var state gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 		t.Fatal(err)
@@ -807,7 +807,7 @@ func Test対局APIはAI応答を延期および再開できる(t *testing.T) {
 	if err := json.Unmarshal(played.Body.Bytes(), &response); err != nil {
 		t.Fatal(err)
 	}
-	if response.AIMove.Coordinate != "D5" || response.AIMove.Color != "B" || response.Game.Game.CurrentPlayer != "W" {
+	if response.AIMove.Coordinate != "F5" || response.AIMove.Color != "B" || response.Game.Game.CurrentPlayer != "W" {
 		t.Fatalf("再開後のAI着手が想定外：%+v", response)
 	}
 }
@@ -815,7 +815,7 @@ func Test対局APIはAI応答を延期および再開できる(t *testing.T) {
 func Test延期中のAI応答を取り消しても人の着手を維持する(t *testing.T) {
 	server := newTestServer(t, cancellingAnalyzer{})
 	handler := server.Handler()
-	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":1}`)
+	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":31}`)
 	var state gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 		t.Fatal(err)
@@ -847,7 +847,7 @@ func Test延期中のAI応答を取り消しても人の着手を維持する(t 
 func TestAI思考中も対局を読み取れる(t *testing.T) {
 	analyzer := blockingAnalyzer{started: make(chan struct{}), release: make(chan struct{})}
 	handler := newTestServer(t, analyzer).Handler()
-	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":1}`)
+	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":31}`)
 	var state gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 		t.Fatal(err)
@@ -885,7 +885,7 @@ func TestAI思考中も対局を読み取れる(t *testing.T) {
 
 func Test対局APIが現在の局面を解析する(t *testing.T) {
 	handler := newTestServer(t, fixedAnalyzer{move: "D5"}).Handler()
-	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":3}`)
+	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":33}`)
 	var gameState gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &gameState); err != nil {
 		t.Fatal(err)
@@ -906,7 +906,7 @@ func Test対局APIが現在の局面を解析する(t *testing.T) {
 
 func Test待った後も取り消した手順を変化として保持する(t *testing.T) {
 	handler := newTestServer(t, fixedAnalyzer{move: "D5"}).Handler()
-	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":1}`)
+	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":31}`)
 	var state gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 		t.Fatal(err)
@@ -973,7 +973,7 @@ func Test待った後も取り消した手順を変化として保持する(t *t
 
 func Test現在の変化から対局を進めて主分岐にする(t *testing.T) {
 	handler := newTestServer(t, moveNumberAnalyzer{}).Handler()
-	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":1,"humanColor":"B"}`)
+	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":31,"humanColor":"B"}`)
 	var state gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 		t.Fatal(err)
@@ -1026,7 +1026,7 @@ func Test現在の変化から対局を進めて主分岐にする(t *testing.T)
 
 func Test人が白の場合の待ったは人の着手まで戻す(t *testing.T) {
 	handler := newTestServer(t, moveNumberAnalyzer{}).Handler()
-	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":1,"humanColor":"W"}`)
+	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":31,"humanColor":"W"}`)
 	var state gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 		t.Fatal(err)
@@ -1053,7 +1053,7 @@ func Test人が白の場合の待ったは人の着手まで戻す(t *testing.T)
 	if err := json.Unmarshal(fetched.Body.Bytes(), &state); err != nil {
 		t.Fatal(err)
 	}
-	if len(state.Game.Moves) != 1 || state.Game.Moves[0].Coordinate != "D5" {
+	if len(state.Game.Moves) != 1 || state.Game.Moves[0].Coordinate != "F5" {
 		t.Fatalf("拒否された待ったで局面が変化した：%+v", state.Game)
 	}
 
@@ -1071,7 +1071,7 @@ func Test人が白の場合の待ったは人の着手まで戻す(t *testing.T)
 	if err := json.Unmarshal(undone.Body.Bytes(), &state); err != nil {
 		t.Fatal(err)
 	}
-	if len(state.Game.Moves) != 1 || state.Game.Moves[0].Coordinate != "D5" || state.Game.CurrentPlayer != "W" {
+	if len(state.Game.Moves) != 1 || state.Game.Moves[0].Coordinate != "F5" || state.Game.CurrentPlayer != "W" {
 		t.Fatalf("待ったでAIの初手へ戻っていない：%+v", state.Game)
 	}
 }
@@ -1098,7 +1098,7 @@ func Test対局APIの待ったで対局の終局を取り消す(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			handler := newTestServer(t, fixedAnalyzer{move: "pass"}).Handler()
-			created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":1}`)
+			created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":31}`)
 			var state gameResponse
 			if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 				t.Fatal(err)
@@ -1132,7 +1132,7 @@ func Test死石を除いた二連続パス結果を待った後も作れる(t *t
 		t.Fatal(err)
 	}
 	path := "/api/games/" + imported.Game.ID
-	assertStatus(t, performJSON(t, handler, http.MethodPatch, path+"/settings", `{"aiLevel":1,"humanColor":"B"}`), http.StatusOK)
+	assertStatus(t, performJSON(t, handler, http.MethodPatch, path+"/settings", `{"aiLevel":31,"humanColor":"B"}`), http.StatusOK)
 
 	finish := func() gameResponse {
 		played := performJSON(t, handler, http.MethodPost, path+"/moves", `{"coordinate":"pass"}`)
@@ -1173,7 +1173,7 @@ func Test死石を除いた二連続パス結果を待った後も作れる(t *t
 
 func Test人の二回目のパスで終局した後に待ったができる(t *testing.T) {
 	handler := newTestServer(t, fixedAnalyzer{move: "pass"}).Handler()
-	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":1}`)
+	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":31}`)
 	var state gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 		t.Fatal(err)
@@ -1203,7 +1203,7 @@ func Test人の二回目のパスで終局した後に待ったができる(t *t
 
 func Test対局APIが入力原因に合う状態コードを返す(t *testing.T) {
 	handler := newTestServer(t, fixedAnalyzer{move: "pass"}).Handler()
-	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":1}`)
+	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":31}`)
 	var state gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 		t.Fatal(err)
@@ -1245,7 +1245,7 @@ func Test対局APIがサイズ超過の読み込みを拒否する(t *testing.T)
 
 func Test対局APIが変化の部分木を削除する(t *testing.T) {
 	handler := newTestServer(t, fixedAnalyzer{move: "pass"}).Handler()
-	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":1}`)
+	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":31}`)
 	var state gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 		t.Fatal(err)
@@ -1284,7 +1284,7 @@ func Test対局APIが変化の部分木を削除する(t *testing.T) {
 
 func Test対局APIが変化を主分岐へ昇格する(t *testing.T) {
 	handler := newTestServer(t, fixedAnalyzer{move: "pass"}).Handler()
-	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":1}`)
+	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":31}`)
 	var state gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 		t.Fatal(err)
@@ -1310,7 +1310,7 @@ func Test対局APIが変化を主分岐へ昇格する(t *testing.T) {
 
 func Test対局APIが昇格できない局面を状態に合う理由で拒否する(t *testing.T) {
 	handler := newTestServer(t, fixedAnalyzer{move: "pass"}).Handler()
-	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":1}`)
+	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":31}`)
 	var before gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &before); err != nil {
 		t.Fatal(err)
@@ -1347,7 +1347,7 @@ func Test対局APIが昇格できない局面を状態に合う理由で拒否�
 
 func Test対局APIで局面のメモを更新する(t *testing.T) {
 	handler := newTestServer(t, fixedAnalyzer{move: "pass"}).Handler()
-	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":1}`)
+	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":31}`)
 	var state gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 		t.Fatal(err)
@@ -1379,7 +1379,7 @@ func Test対局APIで局面のメモを更新する(t *testing.T) {
 
 func Test対局APIが変更前の値と食い違う局面メモを拒否する(t *testing.T) {
 	handler := newTestServer(t, fixedAnalyzer{move: "pass"}).Handler()
-	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":1}`)
+	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":31}`)
 	var state gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 		t.Fatal(err)
@@ -1402,7 +1402,7 @@ func Test対局APIが変更前の値と食い違う局面メモを拒否する(t
 
 func Test対局APIがAIの応手なしで変化を追加する(t *testing.T) {
 	handler := newTestServer(t, fixedAnalyzer{move: "D5"}).Handler()
-	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":1}`)
+	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":31}`)
 	var state gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 		t.Fatal(err)
@@ -1421,7 +1421,7 @@ func Test対局APIがAIの応手なしで変化を追加する(t *testing.T) {
 
 func Test対局APIが人とAIのパス後に点数を計算する(t *testing.T) {
 	handler := newTestServer(t, fixedAnalyzer{move: "pass"}).Handler()
-	created := createGameForTest(t, handler, `{"boardSize":9,"komi":7.5,"aiLevel":1}`)
+	created := createGameForTest(t, handler, `{"boardSize":9,"komi":7.5,"aiLevel":31}`)
 	var gameState gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &gameState); err != nil {
 		t.Fatal(err)
@@ -1447,7 +1447,7 @@ func Test対局APIが人とAIのパス後に点数を計算する(t *testing.T) 
 
 func Test対局APIが人の着手と不正なAI着手を区別する(t *testing.T) {
 	handler := newTestServer(t, fixedAnalyzer{move: "E5"}).Handler()
-	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":1}`)
+	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":31}`)
 	var gameState gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &gameState); err != nil {
 		t.Fatal(err)
@@ -1475,7 +1475,7 @@ func Test対局APIが人の着手と不正なAI着手を区別する(t *testing.
 func Test対局APIが手番を変えずに不正な着手を報告する(t *testing.T) {
 	server := newTestServer(t, fixedAnalyzer{move: "pass"})
 	handler := server.Handler()
-	created := createGameForTest(t, handler, `{"boardSize":5,"aiLevel":1}`)
+	created := createGameForTest(t, handler, `{"boardSize":5,"aiLevel":31}`)
 	var response gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &response); err != nil {
 		t.Fatal(err)
@@ -1491,10 +1491,10 @@ func Test対局APIが手番を変えずに不正な着手を報告する(t *test
 }
 
 func Test対局を進める操作は実際の手番と一致するときだけ受け付ける(t *testing.T) {
-	server := newTestServer(t, fixedAnalyzer{move: "pass"})
+	server := newTestServer(t, fixedAnalyzer{move: "F5"})
 	handler := server.Handler()
 
-	black := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":1,"humanColor":"B"}`)
+	black := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":31,"humanColor":"B"}`)
 	var blackState gameResponse
 	if err := json.Unmarshal(black.Body.Bytes(), &blackState); err != nil {
 		t.Fatal(err)
@@ -1505,7 +1505,7 @@ func Test対局を進める操作は実際の手番と一致するときだけ�
 	assertStatus(t, performJSON(t, handler, http.MethodPost, path+"/moves", `{"coordinate":"D4"}`), http.StatusConflict)
 	assertStatus(t, performJSON(t, handler, http.MethodPost, path+"/ai-moves", `{}`), http.StatusOK)
 
-	white := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":1,"humanColor":"W"}`)
+	white := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":31,"humanColor":"W"}`)
 	var whiteState gameResponse
 	if err := json.Unmarshal(white.Body.Bytes(), &whiteState); err != nil {
 		t.Fatal(err)
@@ -1518,7 +1518,7 @@ func Test対局を進める操作は実際の手番と一致するときだけ�
 func Test解析器の制限時間超過を504として返す(t *testing.T) {
 	server := newTestServer(t, fixedAnalyzer{move: "pass", err: context.DeadlineExceeded})
 	handler := server.Handler()
-	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":1}`)
+	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":31}`)
 	var state gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 		t.Fatal(err)
@@ -1534,7 +1534,7 @@ func Test解析器の制限時間超過を504として返す(t *testing.T) {
 func Test解析とAIの着手は30秒の制限時間を設定する(t *testing.T) {
 	server := newTestServer(t, deadlineAnalyzer{})
 	handler := server.Handler()
-	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":1,"humanColor":"B"}`)
+	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":31,"humanColor":"B"}`)
 	var state gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 		t.Fatal(err)
@@ -1548,7 +1548,7 @@ func Test解析とAIの着手は30秒の制限時間を設定する(t *testing.T
 func Test表示中の局面を通知し直すまでAIagentは移動できない(t *testing.T) {
 	server := newTestServer(t, fixedAnalyzer{move: "pass"})
 	handler := server.Handler()
-	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":1,"humanColor":"B"}`)
+	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":31,"humanColor":"B"}`)
 	var state gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 		t.Fatal(err)
@@ -1568,8 +1568,8 @@ func Test表示中の局面を通知し直すまでAIagentは移動できない(
 
 func TestAIagentは画面で開いていない対局へ移動できない(t *testing.T) {
 	handler := newTestServer(t, fixedAnalyzer{move: "pass"}).Handler()
-	first := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":1,"humanColor":"B"}`)
-	second := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":1,"humanColor":"B"}`)
+	first := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":31,"humanColor":"B"}`)
+	second := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":31,"humanColor":"B"}`)
 	var firstState, secondState gameResponse
 	if err := json.Unmarshal(first.Body.Bytes(), &firstState); err != nil {
 		t.Fatal(err)
@@ -1618,7 +1618,7 @@ func Test永続サーバーは再起動後に対局を復元する(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	created := createGameForTest(t, server.Handler(), `{"boardSize":9,"komi":7.5,"aiLevel":3}`)
+	created := createGameForTest(t, server.Handler(), `{"boardSize":9,"komi":7.5,"aiLevel":33}`)
 	var initial gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &initial); err != nil {
 		t.Fatal(err)
@@ -1668,7 +1668,7 @@ func Test永続サーバーは再起動後に対局を復元する(t *testing.T)
 	if err := json.Unmarshal(fetched.Body.Bytes(), &restored); err != nil {
 		t.Fatal(err)
 	}
-	if value(restored.AILevel) != 3 || len(restored.Game.Moves) != 2 || restored.Game.Stones["E5"] != "B" || restored.Game.Stones["D5"] != "W" {
+	if value(restored.AILevel) != 33 || len(restored.Game.Moves) != 2 || restored.Game.Stones["E5"] != "B" || restored.Game.Stones["D5"] != "W" {
 		t.Fatalf("復元した対局が想定外：%+v", restored)
 	}
 	current := restored.Game.TreeNodes[0]
@@ -1737,7 +1737,7 @@ func Test永続サーバーが対局と保存ファイルを削除する(t *test
 	if err != nil {
 		t.Fatal(err)
 	}
-	created := createGameForTest(t, server.Handler(), `{"boardSize":9,"aiLevel":1}`)
+	created := createGameForTest(t, server.Handler(), `{"boardSize":9,"aiLevel":31}`)
 	var state gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 		t.Fatal(err)
@@ -1766,7 +1766,7 @@ func Test永続サーバーは変化とそのメモを復元する(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	created := createGameForTest(t, server.Handler(), `{"boardSize":9,"aiLevel":1}`)
+	created := createGameForTest(t, server.Handler(), `{"boardSize":9,"aiLevel":31}`)
 	var state gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 		t.Fatal(err)
@@ -1826,7 +1826,7 @@ func TestAIの決定は着手局面に保存される(t *testing.T) {
 		t.Fatal(err)
 	}
 	// C3を置石で塞ぎ、解析の第2候補であるD4だけを打てる候補にする。
-	created := createGameForTest(t, server.Handler(), `{"boardSize":9,"handicap":2,"aiLevel":1,"humanColor":"B"}`)
+	created := createGameForTest(t, server.Handler(), `{"boardSize":9,"handicap":2,"aiLevel":31,"humanColor":"B"}`)
 	var state gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 		t.Fatal(err)
@@ -1846,7 +1846,7 @@ func TestAIの決定は着手局面に保存される(t *testing.T) {
 			decision = node.AIDecision
 		}
 	}
-	if decision == nil || decision.EngineMove != "C3" || decision.SelectedMove != "D4" || decision.Visits != 50 {
+	if decision == nil || decision.EngineMove != "C3" || decision.SelectedMove != "D4" || decision.Visits < katago.MinimumResultVisits {
 		t.Fatalf("AIの選択情報 = %#v", decision)
 	}
 	restarted, err := NewPersistentServer(dataDir, analyzer)
@@ -1856,9 +1856,16 @@ func TestAIの決定は着手局面に保存される(t *testing.T) {
 	restored := httptest.NewRecorder()
 	restarted.Handler().ServeHTTP(restored, httptest.NewRequest(http.MethodGet, "/api/games/"+state.Game.ID, nil))
 	assertStatus(t, restored, http.StatusOK)
-	if !bytes.Contains(restored.Body.Bytes(), []byte(`"engineMove":"C3"`)) {
-		t.Fatalf("復元した対局にAIの選択情報がない：%s", restored.Body.String())
+	var restoredState gameResponse
+	if err := json.Unmarshal(restored.Body.Bytes(), &restoredState); err != nil {
+		t.Fatal(err)
 	}
+	for _, node := range restoredState.Game.TreeNodes {
+		if node.ID == state.Game.CurrentNodeID && reflect.DeepEqual(node.AIDecision, decision) {
+			return
+		}
+	}
+	t.Fatalf("着手局面のAIの選択情報が復元されていない：%s", restored.Body.String())
 }
 
 func Test解析キャッシュを復元し解析版が変われば無効にする(t *testing.T) {
@@ -1870,7 +1877,7 @@ func Test解析キャッシュを復元し解析版が変われば無効にす�
 	if err != nil {
 		t.Fatal(err)
 	}
-	created := createGameForTest(t, server.Handler(), `{"boardSize":9,"aiLevel":2}`)
+	created := createGameForTest(t, server.Handler(), `{"boardSize":9,"aiLevel":32}`)
 	var gameState gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &gameState); err != nil {
 		t.Fatal(err)
@@ -1926,7 +1933,7 @@ func Test変化を削除しても残る局面の解析を再利用する(t *test
 	analysisCalls := 0
 	server := newTestServer(t, fixedAnalyzer{move: "pass", analysisCalls: &analysisCalls})
 	handler := server.Handler()
-	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":1,"humanColor":"B"}`)
+	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":31,"humanColor":"B"}`)
 	assertStatus(t, created, http.StatusCreated)
 	var state gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
@@ -1950,7 +1957,7 @@ func Test変化を削除しても残る局面の解析を再利用する(t *test
 
 func Test解析では対局を移動せずに棋譜ツリーの局面を対象にできる(t *testing.T) {
 	server := newTestServer(t, fixedAnalyzer{move: "D5"})
-	created := createGameForTest(t, server.Handler(), `{"boardSize":9,"aiLevel":1}`)
+	created := createGameForTest(t, server.Handler(), `{"boardSize":9,"aiLevel":31}`)
 	var initial gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &initial); err != nil {
 		t.Fatal(err)
@@ -1992,7 +1999,7 @@ func Test解析では対局を移動せずに棋譜ツリーの局面を対象�
 func TestAIagentの局面選択と変化追加が表示中の局面を保持する(t *testing.T) {
 	server := newTestServer(t, fixedAnalyzer{move: "D5"})
 	handler := server.Handler()
-	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":1}`)
+	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":31}`)
 	var state gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 		t.Fatal(err)
@@ -2050,7 +2057,7 @@ func TestAIagentの局面選択と変化追加が表示中の局面を保持す�
 func TestAIagentの前提条件エラーに原因に合う状態を返す(t *testing.T) {
 	server := newTestServer(t, fixedAnalyzer{move: "pass"})
 	handler := server.Handler()
-	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":1}`)
+	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":31}`)
 	var state gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 		t.Fatal(err)
@@ -2078,7 +2085,7 @@ func TestAIagentの前提条件エラーに原因に合う状態を返す(t *tes
 
 func TestAIagentの局面移動が不正な前提条件を状態に合う理由で拒否する(t *testing.T) {
 	handler := newTestServer(t, fixedAnalyzer{move: "pass"}).Handler()
-	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":1}`)
+	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":31}`)
 	var state gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 		t.Fatal(err)
@@ -2146,7 +2153,7 @@ func TestAIagentの変化も死石を除いて終局する(t *testing.T) {
 
 func Test投了結果の局面から始める変化は状態の不一致として返す(t *testing.T) {
 	handler := newTestServer(t, fixedAnalyzer{move: "pass"}).Handler()
-	created := createGameForTest(t, handler, `{"boardSize":5,"aiLevel":1,"humanColor":"B","komi":7.5}`)
+	created := createGameForTest(t, handler, `{"boardSize":5,"aiLevel":31,"humanColor":"B","komi":7.5}`)
 	var state gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 		t.Fatal(err)
@@ -2166,7 +2173,7 @@ func Test投了結果の局面から始める変化は状態の不一致とし�
 
 func Test変化を削除すると削除されたときのみ表示中の局面が変更される(t *testing.T) {
 	handler := newTestServer(t, fixedAnalyzer{move: "pass"}).Handler()
-	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":1}`)
+	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":31}`)
 	var state gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 		t.Fatal(err)
@@ -2216,7 +2223,7 @@ func Test永続サーバーは破損した保存された対局を隔離する(t
 	if err != nil {
 		t.Fatal(err)
 	}
-	created := createGameForTest(t, server.Handler(), `{"boardSize":9,"aiLevel":1}`)
+	created := createGameForTest(t, server.Handler(), `{"boardSize":9,"aiLevel":31}`)
 	var state gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 		t.Fatal(err)
@@ -2240,8 +2247,8 @@ func Test永続サーバーは破損した保存された対局を隔離する(t
 func Test永続サーバーは未知のファイルや不完全なファイルを個別に拒否する(t *testing.T) {
 	dataDir := t.TempDir()
 	inputs := map[string]string{
-		"unknown.json":    `{"schemaVersion":"1","startedAt":"2026-11-04T00:00:00Z","game":{},"aiLevel":1,"humanColor":"B","unknown":true}`,
-		"incomplete.json": `{"aiLevel":1,"humanColor":"B","game":{}}`,
+		"unknown.json":    `{"schemaVersion":"1","startedAt":"2026-11-04T00:00:00Z","game":{},"aiLevel":31,"humanColor":"B","unknown":true}`,
+		"incomplete.json": `{"aiLevel":31,"humanColor":"B","game":{}}`,
 	}
 	for name, input := range inputs {
 		if err := os.WriteFile(filepath.Join(dataDir, name), []byte(input), 0o600); err != nil {
@@ -2270,7 +2277,7 @@ func Test保存データを安定した正規JSONで書き込む(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	created := createGameForTest(t, server.Handler(), `{"boardSize":9,"aiLevel":1}`)
+	created := createGameForTest(t, server.Handler(), `{"boardSize":9,"aiLevel":31}`)
 	var state gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 		t.Fatal(err)
@@ -2297,7 +2304,7 @@ func Test保存データを安定した正規JSONで書き込む(t *testing.T) {
 
 func Test局面欠落誤りによって内部IDが公開されない(t *testing.T) {
 	handler := newTestServer(t, fixedAnalyzer{move: "pass"}).Handler()
-	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":1}`)
+	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":31}`)
 	var state gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 		t.Fatal(err)
@@ -2318,7 +2325,7 @@ func Test局面欠落誤りによって内部IDが公開されない(t *testing.
 
 func Test表示中の局面の選択で入力不足と存在しない局面を区別する(t *testing.T) {
 	handler := newTestServer(t, fixedAnalyzer{move: "pass"}).Handler()
-	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":1}`)
+	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":31}`)
 	var state gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 		t.Fatal(err)

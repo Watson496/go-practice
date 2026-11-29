@@ -73,10 +73,13 @@ func (server *Server) listStorageErrors(writer http.ResponseWriter, _ *http.Requ
 	writeJSON(writer, http.StatusOK, failures)
 }
 
+// ErrMissingDataDirectory は保存先が空白か未指定の場合のエラーである。
+var ErrMissingDataDirectory = errors.New("保存先を指定してください")
+
 func NewPersistentServer(dataDir string, analyzer AIEngine) (*Server, error) {
 	slog.Debug("保存済み対局の読み込みを開始します", "data_dir", dataDir)
 	if strings.TrimSpace(dataDir) == "" {
-		return nil, fmt.Errorf("保存先を指定してください")
+		return nil, ErrMissingDataDirectory
 	}
 	if err := os.MkdirAll(dataDir, 0o700); err != nil {
 		return nil, fmt.Errorf("保存先を作成できません：%w", err)
