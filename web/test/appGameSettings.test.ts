@@ -121,7 +121,7 @@ test("未設定の対局は設定してから対局モードに切り替える",
   );
 
   await choose(dialog, "あなた", "黒");
-  await choose(dialog, "AIレベル", "レベル 2");
+  await choose(dialog, "AIレベル", "19級");
   fireEvent.click(getByRole(dialog, "button", { name: "変更する" }));
 
   await waitFor(() =>
@@ -132,7 +132,7 @@ test("未設定の対局は設定してから対局モードに切り替える",
   );
   const saved = requests.find((request) => request.path.endsWith("/settings"));
   assert.deepEqual(JSON.parse(saved?.body ?? "null"), {
-    aiLevel: 2,
+    aiLevel: 32,
     humanColor: "B",
   });
   await waitFor(() =>

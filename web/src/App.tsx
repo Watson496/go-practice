@@ -116,9 +116,10 @@ import { GameSettingsModal } from "./GameSettingsModal";
 import { gameControls } from "./gameControls";
 import { gameName, pausedWhenOpened } from "./gamePresentation";
 import {
-  aiLevelDescriptions,
+  aiLevelHelpText,
   aiLevels,
   type ConfiguredSettings,
+  defaultAILevel,
   humanColors,
   playerLabel,
   settingsConfigured,
@@ -197,7 +198,7 @@ export function App() {
     ? (storedWorkspaceMode.value ?? "play")
     : "play";
   const [boardSize, setBoardSize] = useState("9");
-  const [aiLevel, setAILevel] = useState("1");
+  const [aiLevel, setAILevel] = useState(String(defaultAILevel));
   const [handicap, setHandicap] = useState("0");
   const [komi, setKomi] = useState<number | string>(7.5);
   const [humanColor, setHumanColor] = useState<"B" | "W">("B");
@@ -1615,7 +1616,7 @@ export function App() {
                     suffix="目"
                   />
                   <Text size="xs" c="dimmed">
-                    {aiLevelDescriptions[aiLevel]}
+                    {aiLevelHelpText}
                   </Text>
                   <Button loading={restoring || busy} onClick={startGame}>
                     この条件で開始

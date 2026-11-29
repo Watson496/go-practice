@@ -1,15 +1,20 @@
 import type { Color, GameResponse } from "./api";
 
-export const aiLevels = [1, 2, 3, 4].map((level) => ({
-  value: String(level),
-  label: `レベル ${level}`,
-}));
-export const aiLevelDescriptions: Record<string, string> = {
-  "1": "50 visits。広い候補から選び、直前の場所で応酬を続けやすくします。",
-  "2": "150 visits。基本的な戦術と、直前の場所での応酬をやや優先します。",
-  "3": "300 visits。評価を重視しつつ、僅差なら局所の流れも残します。",
-  "4": "500 visits。0.5目以内の上位候補を中心に選びます。",
-};
+const firstDanLevel = 51;
+
+export const defaultAILevel = firstDanLevel - 20;
+
+function aiLevelLabel(level: number) {
+  const rank = firstDanLevel - level;
+  return rank > 0 ? `${rank}級` : rank === 0 ? "初段" : `${1 - rank}段`;
+}
+
+export const aiLevelHelpText = "HumanSLで段級位に応じた手を選びます。";
+
+export const aiLevels = Array.from({ length: 59 }, (_, index) => {
+  const level = index + 1;
+  return { value: String(level), label: aiLevelLabel(level) };
+});
 export const humanColors = [
   { value: "B", label: "黒" },
   { value: "W", label: "白" },
@@ -28,5 +33,7 @@ export function settingsConfigured(
 export function playerLabel(game: GameResponse, color: Color) {
   if (game.humanColor === null) return "未設定";
   if (game.humanColor === color) return "あなた";
-  return game.aiLevel === null ? "AI レベル未設定" : `AI Lv.${game.aiLevel}`;
+  return game.aiLevel === null
+    ? "AI レベル未設定"
+    : `AI ${aiLevelLabel(game.aiLevel)}`;
 }
