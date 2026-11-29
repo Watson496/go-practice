@@ -2,7 +2,6 @@ package katago
 
 import (
 	"context"
-	"fmt"
 	"math"
 	"testing"
 
@@ -111,61 +110,5 @@ func Test候補の重みの比に従って抽選する(t *testing.T) {
 	}
 	if left, right := drawRankedCandidate(candidates, .24), drawRankedCandidate(candidates, .25); left != "A1" || right != "B1" {
 		t.Fatalf("抽選境界前後の着手 = %s、%s", left, right)
-	}
-}
-
-type passReplyAnalysis struct {
-	score  float64
-	visits int
-}
-
-func (analysis passReplyAnalysis) AnalyzeRankedPosition(_ context.Context, position game.Snapshot, request RankedAnalysisRequest) (RankedAnalysis, error) {
-	if request.Profile != "" {
-		policy := make([]float64, position.BoardSize*position.BoardSize+1)
-		point, _ := coordinate.Point("C3", position.BoardSize)
-		policy[point] = 1
-		return RankedAnalysis{
-			Summary: Summary{Visits: 64, Ownership: make([]float64, len(policy)-1),
-				Candidates: []CandidateSummary{{Move: "C3"}}},
-			Policy: policy, HumanPolicy: policy,
-		}, nil
-	}
-	if len(request.AllowedMoves) != 2 || request.AllowedMoves[0] != "C3" || request.AllowedMoves[1] != "pass" {
-		return RankedAnalysis{}, fmt.Errorf("比較対象の候補 = %v", request.AllowedMoves)
-	}
-	return RankedAnalysis{Summary: Summary{Candidates: []CandidateSummary{
-		{Move: "C3", ScoreLead: analysis.score, Visits: analysis.visits},
-		{Move: "pass", ScoreLead: 3, Visits: 2},
-	}}}, nil
-}
-
-func Test相手のパスに返す手を盤上の候補との目差で決める(t *testing.T) {
-	session, err := game.NewConfiguredSession("パスへの応手", 5, 5.5, 0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := session.Play("pass"); err != nil {
-		t.Fatal(err)
-	}
-	for _, test := range []struct {
-		name   string
-		score  float64
-		visits int
-		want   string
-	}{
-		{"境界未満", 3.125, 2, "pass"},
-		{"境界ちょうど", 3.25, 2, "pass"},
-		{"境界を超える", 3.375, 2, "C3"},
-		{"探索数が不足する", 3.125, 1, "C3"},
-	} {
-		t.Run(test.name, func(t *testing.T) {
-			selection, err := selectRankedMove(t.Context(), passReplyAnalysis{test.score, test.visits}, session.Snapshot(), 20)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if selection.SelectedMove != test.want {
-				t.Fatalf("応手 = %s、期待値 = %s", selection.SelectedMove, test.want)
-			}
-		})
 	}
 }

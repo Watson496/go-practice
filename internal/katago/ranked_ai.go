@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"math"
-	"math/rand"
 	"slices"
 	"strconv"
 	"strings"
@@ -55,7 +54,7 @@ type RankedPositionAnalyzer interface {
 	AnalyzeRankedPosition(context.Context, game.Snapshot, RankedAnalysisRequest) (RankedAnalysis, error)
 }
 
-func selectRankedMove(ctx context.Context, analyzer RankedPositionAnalyzer, position game.Snapshot, rank int) (AIMoveSelection, error) {
+func selectRankedMove(ctx context.Context, analyzer RankedPositionAnalyzer, position game.Snapshot, rank int, draw func() float64) (AIMoveSelection, error) {
 	size := position.BoardSize
 	profile := "rank_" + strconv.Itoa(min(rank, weakestHumanSLRank)) + "k"
 	if rank <= 0 {
@@ -75,8 +74,9 @@ func selectRankedMove(ctx context.Context, analyzer RankedPositionAnalyzer, posi
 	top := summary.Candidates[0].Move
 	selected := AIMoveSelection{EngineMove: top, SelectedMove: "pass", AnalysisVisits: rankedVisits}
 	opening := position.CurrentPlayer == "B" && len(position.SetupStones) == 0 && len(position.Moves) == 0
+	enginePass := !opening && strings.EqualFold(top, "pass")
 	replyToPass := len(position.Moves) > 0 && strings.EqualFold(position.Moves[len(position.Moves)-1].Coordinate, "pass")
-	if !opening && strings.EqualFold(top, "pass") {
+	if enginePass && replyToPass {
 		return selected, nil
 	}
 	if analysis.policyError != nil {
@@ -94,6 +94,9 @@ func selectRankedMove(ctx context.Context, analyzer RankedPositionAnalyzer, posi
 		candidates = append(candidates, game.AICandidate{Coordinate: coordinate.FromPoint(i, size), Weight: math.Pow(probability, 1.2)})
 	}
 	if len(candidates) == 0 {
+		if enginePass {
+			return selected, nil
+		}
 		return AIMoveSelection{}, ErrNoPlayableCandidate
 	}
 	last := -1
@@ -121,25 +124,22 @@ func selectRankedMove(ctx context.Context, analyzer RankedPositionAnalyzer, posi
 	if last >= 0 {
 		applyRankedDistanceWeights(position, candidates, rank, last, summary.Ownership)
 	}
-	random := rand.New(rand.NewSource(positionSeed(position)))
+	if enginePass {
+		var passProbability float64
+		candidates, passProbability = firstPassCandidates(position, candidates, rank)
+		if draw() < passProbability {
+			selected.CandidateRecords = candidates
+			return selected, nil
+		}
+	}
 	selected.CandidateRecords = candidates
-	selected.SelectedMove = drawRankedCandidate(candidates, random.Float64())
+	selected.SelectedMove = drawRankedCandidate(candidates, draw())
 	if replyToPass {
 		comparison, err := analyzer.AnalyzeRankedPosition(ctx, position, RankedAnalysisRequest{AllowedMoves: []string{selected.SelectedMove, "pass"}})
 		if err != nil {
 			return AIMoveSelection{}, err
 		}
-		scores := make(map[string]float64)
-		for _, candidate := range comparison.Summary.Candidates {
-			if candidate.Visits >= 2 {
-				scores[strings.ToLower(candidate.Move)] = candidate.ScoreLead
-			}
-		}
-		score, hasMove := scores[strings.ToLower(selected.SelectedMove)]
-		pass, hasPass := scores["pass"]
-		if hasMove && hasPass && score-pass <= .25 {
-			selected.SelectedMove = "pass"
-		}
+		selected.SelectedMove = rankedReplyToPass(selected.SelectedMove, comparison.Summary.Candidates)
 	}
 	return selected, nil
 }

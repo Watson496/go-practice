@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"hash/fnv"
 	"log/slog"
+	"math/rand"
 	"os"
 	"sort"
 	"strings"
@@ -70,7 +71,8 @@ func SelectMoveDetails(ctx context.Context, analyzer PositionAnalyzer, position 
 	if !ok {
 		return AIMoveSelection{}, fmt.Errorf("段級位AIの解析を利用できません")
 	}
-	return selectRankedMove(ctx, ranked, position, rank)
+	random := rand.New(rand.NewSource(positionSeed(position)))
+	return selectRankedMove(ctx, ranked, position, rank, random.Float64)
 }
 
 func (player Player) AnalyzePosition(ctx context.Context, position game.Snapshot, visits int) (Summary, error) {
