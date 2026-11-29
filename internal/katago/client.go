@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"maps"
 	"os/exec"
 	"time"
 )
@@ -16,6 +17,7 @@ import (
 type Options struct {
 	BinaryPath     string
 	ModelPath      string
+	HumanModelPath string
 	ConfigPath     string
 	OverrideConfig string
 }
@@ -42,17 +44,32 @@ type query struct {
 	BoardYSize       int            `json:"boardYSize"`
 	AnalyzeTurns     []int          `json:"analyzeTurns"`
 	MaxVisits        int            `json:"maxVisits"`
+	IncludePolicy    bool           `json:"includePolicy,omitempty"`
+	AllowMoves       []allowedMoves `json:"allowMoves,omitempty"`
 	IncludeOwnership bool           `json:"includeOwnership"`
 	OverrideSettings map[string]any `json:"overrideSettings,omitempty"`
+}
+
+type allowedMoves struct {
+	Player     string   `json:"player"`
+	Moves      []string `json:"moves"`
+	UntilDepth int      `json:"untilDepth"`
 }
 
 type result map[string]any
 
 const maximumDiagnosticOutputLength = 4000
 
-func analyze(ctx context.Context, options Options, query query) (result, error) {
+func analyze(ctx context.Context, options Options, request query) (result, error) {
+	results, err := analyzeBatch(ctx, options, []query{request})
+	if err != nil {
+		return nil, err
+	}
+	return results[0], nil
+}
+
+func analyzeBatch(ctx context.Context, options Options, queries []query) ([]result, error) {
 	started := time.Now()
-	slog.Debug("KataGo解析を開始します", "query_id", query.ID, "board_size", query.BoardXSize, "moves", len(query.Moves), "analyze_turns", len(query.AnalyzeTurns), "max_visits", query.MaxVisits)
 	commandArgs := []string{
 		"analysis",
 		"-model", options.ModelPath,
@@ -61,6 +78,9 @@ func analyze(ctx context.Context, options Options, query query) (result, error) 
 	}
 	if options.OverrideConfig != "" {
 		commandArgs = append(commandArgs, "-override-config", options.OverrideConfig)
+	}
+	if options.HumanModelPath != "" {
+		commandArgs = append(commandArgs, "-human-model", options.HumanModelPath)
 	}
 	command := exec.CommandContext(ctx, options.BinaryPath, commandArgs...)
 	configureProcessTermination(command)
@@ -78,45 +98,77 @@ func analyze(ctx context.Context, options Options, query query) (result, error) 
 	if err := command.Start(); err != nil {
 		return nil, fmt.Errorf("KataGoを起動できません：%w", err)
 	}
-	slog.Debug("KataGoプロセスを起動しました", "query_id", query.ID, "pid", command.Process.Pid)
-
-	query.OverrideSettings = map[string]any{"reportAnalysisWinratesAs": "BLACK"}
-	queryBytes, err := json.Marshal(query)
-	if err != nil {
-		_ = stdin.Close()
-		_ = command.Wait()
-		return nil, fmt.Errorf("KataGoの解析要求をJSONに変換できません：%w", err)
-	}
-	if _, err := stdin.Write(append(queryBytes, '\n')); err != nil {
-		_ = stdin.Close()
-		_ = command.Wait()
-		if ctx.Err() != nil {
-			return nil, ctx.Err()
+	writeDone := make(chan error, 1)
+	go func() {
+		encoder := json.NewEncoder(stdin)
+		for _, request := range queries {
+			settings := map[string]any{"reportAnalysisWinratesAs": "BLACK"}
+			maps.Copy(settings, request.OverrideSettings)
+			request.OverrideSettings = settings
+			if err := encoder.Encode(request); err != nil {
+				_ = stdin.Close()
+				writeDone <- err
+				return
+			}
 		}
-		return nil, fmt.Errorf("KataGoへ解析要求を送信できません：%w。標準エラー出力：%s", err, stderr.String())
+		writeDone <- nil
+	}()
+	scanner := bufio.NewScanner(stdout)
+	scanner.Buffer(make([]byte, 64*1024), 16*1024*1024)
+	byID := make(map[string]result, len(queries))
+	var readErr error
+	if len(queries) == 1 {
+		var response result
+		response, readErr = scanResult(scanner)
+		byID[queries[0].ID] = response
+	} else {
+		for range queries {
+			var response result
+			response, readErr = scanResult(scanner)
+			if readErr != nil {
+				break
+			}
+			id, _ := response["id"].(string)
+			byID[id] = response
+		}
 	}
-
-	result, readErr := readResult(stdout)
 	_ = stdin.Close()
+	if readErr != nil {
+		_ = command.Process.Kill()
+	}
+	writeErr := <-writeDone
 	waitErr := command.Wait()
 	if ctx.Err() != nil {
-		slog.Debug("KataGo解析を中止しました", "query_id", query.ID, "duration", time.Since(started), "error", ctx.Err())
 		return nil, ctx.Err()
 	}
 	if readErr != nil {
 		return nil, fmt.Errorf("KataGoの解析結果を読み込めません：%w。標準エラー出力：%s", readErr, stderr.String())
 	}
+	if writeErr != nil {
+		return nil, fmt.Errorf("KataGoへ解析要求を送信できません：%w", writeErr)
+	}
 	if waitErr != nil {
 		return nil, fmt.Errorf("KataGoが異常終了しました：%w。標準エラー出力：%s", waitErr, stderr.String())
 	}
-	slog.Debug("KataGo解析が完了しました", "query_id", query.ID, "duration", time.Since(started))
-	return result, nil
+	results := make([]result, len(queries))
+	for i, request := range queries {
+		response, ok := byID[request.ID]
+		if !ok {
+			return nil, fmt.Errorf("KataGoの解析結果に要求ID %q がありません", request.ID)
+		}
+		results[i] = response
+	}
+	slog.Debug("KataGo解析が完了しました", "queries", len(queries), "duration", time.Since(started))
+	return results, nil
 }
 
 func readResult(reader io.Reader) (result, error) {
 	scanner := bufio.NewScanner(reader)
-	buffer := make([]byte, 64*1024)
-	scanner.Buffer(buffer, 16*1024*1024)
+	scanner.Buffer(make([]byte, 64*1024), 16*1024*1024)
+	return scanResult(scanner)
+}
+
+func scanResult(scanner *bufio.Scanner) (result, error) {
 	for scanner.Scan() {
 		line := scanner.Bytes()
 		if len(bytes.TrimSpace(line)) == 0 {
