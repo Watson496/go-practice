@@ -25,3 +25,4 @@ Go Practiceの実装を変更する開発者向けの案内である。チュー
 - [局面の同期と操作の競合](explanation/position-synchronization.md)
 - [対局の保存と復元](explanation/persistence.md)
 - [テストのアーキテクチャ](explanation/test-architecture.md)
+- [ドキュメントの構成と書き方](explanation/documentation.md)
