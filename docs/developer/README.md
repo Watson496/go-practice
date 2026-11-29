@@ -21,6 +21,8 @@ Go Practiceの実装を変更する開発者向けの案内である。チュー
 
 ## 解説
 
+- [コード品質の考え方](explanation/code-quality.md)
+- [静的検査の運用](explanation/static-analysis.md)
 - [ブラウザ・MCP・Goサーバーの関係](explanation/architecture.md)
 - [局面の同期と操作の競合](explanation/position-synchronization.md)
 - [対局の保存と復元](explanation/persistence.md)
