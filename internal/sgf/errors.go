@@ -39,7 +39,16 @@ type decodeError struct {
 	cause  error
 }
 
+type inputLimitKind int
+
+const (
+	inputByteLimit inputLimitKind = iota
+	inputNodeLimit
+	inputDepthLimit
+)
+
 type inputSizeLimitError struct {
+	kind  inputLimitKind
 	cause error
 }
 
@@ -52,7 +61,7 @@ func (err *inputSizeLimitError) Unwrap() error      { return err.cause }
 func (err *deadStoneEstimationError) Error() string { return err.cause.Error() }
 func (err *deadStoneEstimationError) Unwrap() error { return err.cause }
 
-// IsInputSizeLimit はSGFの局面数または変化の深さが上限を超えた誤りかを返す。
+// IsInputSizeLimit はSGFの入力サイズ、局面数、または変化の深さが上限を超えた誤りかを返す。
 func IsInputSizeLimit(err error) bool {
 	var limit *inputSizeLimitError
 	return errors.As(err, &limit) || game.IsTreeLimit(err)

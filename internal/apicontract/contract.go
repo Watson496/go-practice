@@ -99,6 +99,7 @@ const (
 	DefaultHandicap             = 0
 	DefaultHumanColor           = "B"
 	MaximumAnalysisSequenceSize = 12
+	MaximumJosekiSequenceSize   = 64
 	maximumNoteLength           = 4000
 	maximumGameNameLength       = 80
 	maximumVariationTitleLength = 80

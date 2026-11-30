@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -1030,6 +1031,7 @@ func Testツール定義に共有入力制約を記載する(t *testing.T) {
 					Default     json.RawMessage `json:"default"`
 					MinLength   int             `json:"minLength"`
 					MaxLength   int             `json:"maxLength"`
+					Required    []string        `json:"required"`
 				} `json:"properties"`
 			} `json:"inputSchema"`
 		} `json:"tools"`
@@ -1037,6 +1039,7 @@ func Testツール定義に共有入力制約を記載する(t *testing.T) {
 	if err := json.Unmarshal(responses[0].Result, &listed); err != nil {
 		t.Fatal(err)
 	}
+	foundJosekiDetail := false
 	for _, tool := range listed.Tools {
 		for name, property := range tool.InputSchema.Properties {
 			if property.Description == "" {
@@ -1044,6 +1047,14 @@ func Testツール定義に共有入力制約を記載する(t *testing.T) {
 			}
 		}
 		switch tool.Name {
+		case "get_joseki":
+			foundJosekiDetail = true
+			required := tool.InputSchema.Properties["reference"].Required
+			for _, name := range []string{"file", "node", "boardSize"} {
+				if !slices.Contains(required, name) {
+					t.Errorf("get_josekiのreference.%sが必須項目に含まれていません", name)
+				}
+			}
 		case "get_analysis":
 			if got := string(tool.InputSchema.Properties["visits"].Default); got != "100" {
 				t.Fatalf("局面解析の既定探索数 = %s", got)
@@ -1057,6 +1068,9 @@ func Testツール定義に共有入力制約を記載する(t *testing.T) {
 				t.Fatalf("正規化前の変化名に最大文字数が設定されています：%d", got)
 			}
 		}
+	}
+	if !foundJosekiDetail {
+		t.Fatal("ツール一覧にget_josekiがありません")
 	}
 }
 

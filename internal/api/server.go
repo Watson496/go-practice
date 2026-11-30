@@ -27,12 +27,14 @@ import (
 	"go-practice/internal/game"
 	"go-practice/internal/gamerecord"
 	"go-practice/internal/httpboundary"
+	"go-practice/internal/joseki"
 	"go-practice/internal/jsonstructure"
 	"go-practice/internal/katago"
 	"go-practice/internal/sgf"
 )
 
 type Server struct {
+	joseki            *joseki.Catalog
 	mu                sync.RWMutex
 	games             map[string]*storedGame
 	gameOrder         []string
@@ -439,6 +441,7 @@ func newServer(dataDir string, analyzer AIEngine) *Server {
 		panic("局面解析器は必須です")
 	}
 	server := &Server{
+		joseki:          &joseki.Catalog{},
 		games:           make(map[string]*storedGame),
 		analyzer:        analyzer,
 		dataDir:         dataDir,
@@ -480,6 +483,8 @@ func (server *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/agent/navigation", server.navigateAgentPosition)
 	mux.HandleFunc("GET /api/agent/context", server.getAgentContext)
 	mux.HandleFunc("POST /api/agent/analyze", server.analyzeAgentPosition)
+	mux.HandleFunc("POST /api/agent/joseki/search", server.searchJoseki)
+	mux.HandleFunc("POST /api/agent/joseki/detail", server.getJoseki)
 	mux.HandleFunc("POST /api/agent/variations", server.addAgentVariation)
 	validPaths := http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		if !httpboundary.ValidURLPath(request.URL.Path) {
@@ -2184,124 +2189,8 @@ func validateJSONKeys(data []byte, targetType reflect.Type) error {
 		}
 		return err
 	}
-	return validateJSONValueShape(data, targetType, "")
-}
-
-func validateJSONValueShape(raw json.RawMessage, targetType reflect.Type, path string) error {
-	if bytes.Equal(bytes.TrimSpace(raw), []byte("null")) {
-		return nil
-	}
-	for targetType.Kind() == reflect.Pointer {
-		targetType = targetType.Elem()
-	}
-	if targetType == reflect.TypeOf(json.RawMessage(nil)) {
-		return nil
-	}
-	switch targetType.Kind() {
-	case reflect.Struct:
-		if len(bytes.TrimSpace(raw)) == 0 || bytes.TrimSpace(raw)[0] != '{' {
-			if path == "" {
-				return &jsonInputError{message: "JSONの最上位にはオブジェクトを指定してください"}
-			}
-			return &jsonInputError{message: fmt.Sprintf("JSONの項目%qにはオブジェクトを指定してください", path)}
-		}
-		var object map[string]json.RawMessage
-		if err := json.Unmarshal(raw, &object); err != nil {
-			return &jsonInputError{message: invalidJSONSyntaxMessage}
-		}
-		fields := make(map[string]reflect.StructField)
-		for index := 0; index < targetType.NumField(); index++ {
-			field := targetType.Field(index)
-			name := strings.Split(field.Tag.Get("json"), ",")[0]
-			if name != "" && name != "-" {
-				fields[name] = field
-			}
-		}
-		keys := make([]string, 0, len(object))
-		for key := range object {
-			keys = append(keys, key)
-		}
-		sort.Strings(keys)
-		for _, key := range keys {
-			value := object[key]
-			fieldPath := key
-			if path != "" {
-				fieldPath = path + "." + key
-			}
-			field, ok := fields[key]
-			if !ok {
-				return &jsonInputError{message: fmt.Sprintf("JSONに不明な項目%qがあります", fieldPath)}
-			}
-			fieldType := field.Type
-			kind := fieldType.Kind()
-			nullable := kind == reflect.Pointer || kind == reflect.Map || kind == reflect.Slice || kind == reflect.Interface
-			if field.Tag.Get("null") == "reject" {
-				nullable = false
-			}
-			if bytes.Equal(bytes.TrimSpace(value), []byte("null")) && !nullable {
-				return &jsonInputError{message: fmt.Sprintf("JSONの項目%qにはnullを指定できません", fieldPath)}
-			}
-			if err := validateJSONValueShape(value, fieldType, fieldPath); err != nil {
-				var inputError *jsonInputError
-				if errors.As(err, &inputError) && inputError.message == invalidJSONValueTypeMessage {
-					return &jsonInputError{message: fmt.Sprintf("JSONの項目%qの値の型が不正です", fieldPath)}
-				}
-				return err
-			}
-			if field.Tag.Get("value") == "komi" && !bytes.Equal(bytes.TrimSpace(value), []byte("null")) && !game.IsValidKomiLiteral(string(value)) {
-				return &jsonInputError{message: fmt.Sprintf("JSONの項目%qのコミは%.0f以上%.0f以下の0.5目単位で指定してください", fieldPath, game.MinimumKomi, game.MaximumKomi)}
-			}
-		}
-		for index := 0; index < targetType.NumField(); index++ {
-			field := targetType.Field(index)
-			if field.Tag.Get("required") != "true" {
-				continue
-			}
-			name := strings.Split(field.Tag.Get("json"), ",")[0]
-			if _, exists := object[name]; exists {
-				continue
-			}
-			fieldPath := name
-			if path != "" {
-				fieldPath = path + "." + name
-			}
-			return &jsonInputError{message: fmt.Sprintf("JSONに必須の項目%qがありません", fieldPath)}
-		}
-	case reflect.Slice, reflect.Array:
-		var values []json.RawMessage
-		if err := json.Unmarshal(raw, &values); err != nil {
-			return &jsonInputError{message: fmt.Sprintf("JSONの項目%qには配列を指定してください", path)}
-		}
-		for index, value := range values {
-			elementPath := fmt.Sprintf("%s[%d]", path, index)
-			if err := validateJSONValueShape(value, targetType.Elem(), elementPath); err != nil {
-				return err
-			}
-		}
-	case reflect.Map:
-		var values map[string]json.RawMessage
-		if err := json.Unmarshal(raw, &values); err != nil {
-			return &jsonInputError{message: fmt.Sprintf("JSONの項目%qにはオブジェクトを指定してください", path)}
-		}
-		keys := make([]string, 0, len(values))
-		for key := range values {
-			keys = append(keys, key)
-		}
-		sort.Strings(keys)
-		for _, key := range keys {
-			elementPath := key
-			if path != "" {
-				elementPath = path + "." + key
-			}
-			if err := validateJSONValueShape(values[key], targetType.Elem(), elementPath); err != nil {
-				return err
-			}
-		}
-	default:
-		value := reflect.New(targetType).Interface()
-		if err := json.Unmarshal(raw, value); err != nil {
-			return &jsonInputError{message: invalidJSONValueTypeMessage}
-		}
+	if err := apicontract.ValidateJSONShape(data, targetType); err != nil {
+		return &jsonInputError{message: err.Error()}
 	}
 	return nil
 }

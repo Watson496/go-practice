@@ -79,6 +79,7 @@ func runServe(args []string) error {
 	}
 	address := fs.String("address", cli.DefaultAddress, "HTTPの待受アドレス")
 	dataDir := fs.String("data-dir", "data/games", "保存した対局を置くディレクトリ")
+	josekiConfig := fs.String("joseki-config", "", "定石・布石SGFの登録設定ファイル")
 	webDir := fs.String("web-dir", "web/dist", "フロントエンドのビルド成果物を置くディレクトリ")
 	apiOnly := fs.Bool("api-only", false, "フロントエンドを配信せずAPIだけを起動する")
 	katagoPath := fs.String("katago", defaults.Binary, "KataGo実行ファイルのパス")
@@ -138,6 +139,9 @@ func runServe(args []string) error {
 	server, err := api.NewPersistentServer(*dataDir, player)
 	if err != nil {
 		return fmt.Errorf("保存機能を開始できません：%w", cli.LocalizeError(err))
+	}
+	if err := server.LoadJoseki(*josekiConfig); err != nil {
+		return fmt.Errorf("定石資料の設定を読み込めません：%w", cli.LocalizeError(err))
 	}
 	handler := appHandler(server.Handler())
 	httpServer := &http.Server{
