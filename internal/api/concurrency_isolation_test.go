@@ -11,7 +11,7 @@ import (
 func Test変化の削除と表示中の局面の選択が競合しても削除済み局面を残さない(t *testing.T) {
 	server := newTestServer(t, fixedAnalyzer{move: "pass"})
 	handler := server.Handler()
-	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":1}`)
+	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":31}`)
 	var state gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 		t.Fatal(err)
@@ -61,7 +61,7 @@ func Test変化の削除と表示中の局面の選択が競合しても削除�
 func Test表示元の削除が先に完了した局面移動は古い表示中の局面を使わない(t *testing.T) {
 	server := newTestServer(t, fixedAnalyzer{move: "pass"})
 	handler := server.Handler()
-	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":1}`)
+	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":31}`)
 	var state gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 		t.Fatal(err)
@@ -109,7 +109,7 @@ func Test表示元の削除が先に完了した局面移動は古い表示中�
 func Test解析情報を保存した後も同じ局面を共有できる(t *testing.T) {
 	server := newTestServer(t, fixedAnalyzer{move: "pass"})
 	handler := server.Handler()
-	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":1}`)
+	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":31}`)
 	var state gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 		t.Fatal(err)
@@ -125,7 +125,7 @@ func Test対局の読み取りと同時でも表示中の局面を選択でき�
 		t.Fatal(err)
 	}
 	handler := server.Handler()
-	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":1}`)
+	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":31}`)
 	var state gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 		t.Fatal(err)

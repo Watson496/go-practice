@@ -44,7 +44,7 @@ func Benchmark362局面の対局に保存した解析を取得する(benchmark *
 			benchmark.Fatal(err)
 		}
 	}
-	stored := &storedGame{session: session, aiLevel: 1, humanColor: "B", startedAt: time.Now()}
+	stored := &storedGame{session: session, aiLevel: 31, humanColor: "B", startedAt: time.Now()}
 	response := stored.response()
 	stored.publishedResponse.Store(&response)
 	cacheKey := analysisCacheKey(response.Game.CurrentNodeID, apicontract.DefaultAnalysisVisits)

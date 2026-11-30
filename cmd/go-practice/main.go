@@ -27,10 +27,21 @@ const usage = `Go Practiceは、KataGoとの対局と棋譜の検討を1つの�
   go-practice mcp [オプション]
 `
 
+const humanSLModelName = "b18c384nbt-humanv0.bin.gz"
+
 type kataGoDefaults struct {
-	Binary string
-	Model  string
-	Config string
+	Binary     string
+	HumanModel string
+	Model      string
+	Config     string
+}
+
+type missingKataGoDependencyError struct {
+	name string
+}
+
+func (err *missingKataGoDependencyError) Error() string {
+	return err.name + "が見つかりません。明示的に指定してください"
 }
 
 func main() {
@@ -72,6 +83,7 @@ func runServe(args []string) error {
 	apiOnly := fs.Bool("api-only", false, "フロントエンドを配信せずAPIだけを起動する")
 	katagoPath := fs.String("katago", defaults.Binary, "KataGo実行ファイルのパス")
 	modelPath := fs.String("model", defaults.Model, "KataGoモデルのパス")
+	humanModelPath := fs.String("human-model", defaults.HumanModel, "KataGo HumanSLモデルのパス")
 	configPath := fs.String("config", defaults.Config, "KataGo解析設定のパス")
 	overrideConfig := fs.String("override-config", "", "KataGoへ追加する設定")
 	logLevel := cli.LogLevelOption(fs)
@@ -99,10 +111,11 @@ func runServe(args []string) error {
 		{name: "KataGo実行ファイル", path: *katagoPath},
 		{name: "KataGoモデル", path: *modelPath},
 		{name: "KataGo設定", path: *configPath},
+		{name: "KataGo HumanSLモデル", path: *humanModelPath},
 	}
 	for _, dependency := range dependencies {
 		if dependency.path == "" {
-			return fmt.Errorf("%sが見つかりません。明示的に指定してください", dependency.name)
+			return &missingKataGoDependencyError{name: dependency.name}
 		}
 		info, err := os.Stat(dependency.path)
 		if err != nil {
@@ -119,8 +132,8 @@ func runServe(args []string) error {
 	if err != nil {
 		return err
 	}
-	player := katago.BeginnerPlayer{Options: katago.Options{
-		BinaryPath: *katagoPath, ModelPath: *modelPath, ConfigPath: *configPath, OverrideConfig: *overrideConfig,
+	player := katago.Player{Options: katago.Options{
+		BinaryPath: *katagoPath, ModelPath: *modelPath, HumanModelPath: *humanModelPath, ConfigPath: *configPath, OverrideConfig: *overrideConfig,
 	}}
 	server, err := api.NewPersistentServer(*dataDir, player)
 	if err != nil {
@@ -267,6 +280,9 @@ func (writer *localizedStaticResponseWriter) writeLocalizedError() {
 func discoverKataGo() kataGoDefaults {
 	prefixes := []string{"/opt/homebrew/opt/katago", "/usr/local/opt/katago"}
 	var defaults kataGoDefaults
+	if home, err := os.UserHomeDir(); err == nil {
+		defaults.HumanModel = firstExisting(filepath.Join(home, "Library", "Application Support", "KataGo", "models", humanSLModelName))
+	}
 	for _, prefix := range prefixes {
 		if defaults.Binary == "" {
 			defaults.Binary = firstExisting(filepath.Join(prefix, "bin", "katago"))

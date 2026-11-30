@@ -81,7 +81,7 @@ type lateResultEngine struct {
 }
 
 func (engine *lateResultEngine) AnalyzePosition(_ context.Context, position game.Snapshot, visits int) (katago.Summary, error) {
-	if visits == 50 {
+	if visits == 64 {
 		close(engine.aiStarted)
 		<-engine.aiRelease
 		close(engine.aiReturned)
@@ -159,7 +159,7 @@ func TestAI思考中に現在の局面を移動すると探索結果を適用し
 	analyzer := &countedBlockingAnalyzer{started: make(chan struct{}), release: make(chan struct{})}
 	server := newTestServer(t, analyzer)
 	handler := server.Handler()
-	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":1}`)
+	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":31}`)
 	var state gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 		t.Fatal(err)
@@ -195,7 +195,7 @@ func Test同時のAI着手要求が1つの探索を共有する(t *testing.T) {
 	analyzer := &countedBlockingAnalyzer{started: make(chan struct{}), release: make(chan struct{})}
 	server := newTestServer(t, analyzer)
 	handler := server.Handler()
-	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":1}`)
+	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":31}`)
 	var state gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 		t.Fatal(err)
@@ -230,7 +230,7 @@ func Test同時の解析要求が1つの探索を共有する(t *testing.T) {
 	analyzer := &countedBlockingAnalyzer{started: make(chan struct{}), release: make(chan struct{})}
 	server := newTestServer(t, analyzer)
 	handler := server.Handler()
-	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":1}`)
+	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":31}`)
 	var state gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 		t.Fatal(err)
@@ -265,7 +265,7 @@ func TestAI思考中に対局を削除しても対局を復活させない(t *te
 	analyzer := &countedBlockingAnalyzer{started: make(chan struct{}), release: make(chan struct{})}
 	server := newTestServer(t, analyzer)
 	handler := server.Handler()
-	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":1}`)
+	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":31}`)
 	var state gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 		t.Fatal(err)
@@ -292,7 +292,7 @@ func Test対局を削除すると進行中の局面解析を中止する(t *test
 	analyzer := &cancellableBlockingAnalyzer{started: make(chan struct{}), canceled: make(chan struct{})}
 	server := newTestServer(t, analyzer)
 	handler := server.Handler()
-	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":1}`)
+	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":31}`)
 	var state gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 		t.Fatal(err)
@@ -310,7 +310,7 @@ func Test対局を削除すると進行中の局面解析を中止する(t *test
 func Testユーザーが中止したAI要求は競合になる(t *testing.T) {
 	analyzer := &cancellableBlockingAnalyzer{started: make(chan struct{}), release: make(chan struct{}), canceled: make(chan struct{})}
 	handler := newTestServer(t, analyzer).Handler()
-	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":1,"humanColor":"B"}`)
+	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":31,"humanColor":"B"}`)
 	var state gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 		t.Fatal(err)
@@ -336,7 +336,7 @@ func Test解析完了と局面削除が重なっても削除済み局面を返�
 	}
 	server := newTestServer(t, analyzer)
 	handler := server.Handler()
-	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":1}`)
+	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":31}`)
 	var state gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 		t.Fatal(err)
@@ -365,7 +365,7 @@ func Test主分岐局面を削除すると競合を返してAI探索を取り消
 	analyzer := &cancellableBlockingAnalyzer{started: make(chan struct{}), release: make(chan struct{}), canceled: make(chan struct{})}
 	server := newTestServer(t, analyzer)
 	handler := server.Handler()
-	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":1}`)
+	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":31}`)
 	var state gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 		t.Fatal(err)
@@ -391,7 +391,7 @@ func Test主分岐局面を削除すると競合を返してAI探索を取り消
 func TestAIagentが表示中の局面を移すとAI探索を取り消す(t *testing.T) {
 	analyzer := &cancellableBlockingAnalyzer{started: make(chan struct{}), release: make(chan struct{}), canceled: make(chan struct{})}
 	handler := newTestServer(t, analyzer).Handler()
-	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":1,"humanColor":"B"}`)
+	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":31,"humanColor":"B"}`)
 	var state gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 		t.Fatal(err)
@@ -423,7 +423,7 @@ func TestAIagentが表示中の局面を移すとAI探索を取り消す(t *test
 func Test存在しない局面を対象にした要求はAI探索を取り消さない(t *testing.T) {
 	analyzer := &cancellableBlockingAnalyzer{started: make(chan struct{}), release: make(chan struct{}), canceled: make(chan struct{})}
 	handler := newTestServer(t, analyzer).Handler()
-	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":1,"humanColor":"B"}`)
+	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":31,"humanColor":"B"}`)
 	var state gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 		t.Fatal(err)
@@ -461,7 +461,7 @@ func Test存在しない局面を対象にした要求はAI探索を取り消さ
 func Testメモ編集の通知中も共有AI探索を続ける(t *testing.T) {
 	analyzer := &cancellableBlockingAnalyzer{started: make(chan struct{}), release: make(chan struct{}), canceled: make(chan struct{})}
 	handler := newTestServer(t, analyzer).Handler()
-	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":1,"humanColor":"B"}`)
+	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":31,"humanColor":"B"}`)
 	var state gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 		t.Fatal(err)
@@ -487,7 +487,7 @@ func Test主分岐の昇格で基準局面が外れたAI探索を取り消す(t 
 	analyzer := &cancellableBlockingAnalyzer{started: make(chan struct{}), release: make(chan struct{}), canceled: make(chan struct{})}
 	server := newTestServer(t, analyzer)
 	handler := server.Handler()
-	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":1}`)
+	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":31}`)
 	var state gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 		t.Fatal(err)
@@ -515,7 +515,7 @@ func Test無関係な変化を削除しても進行中のAI処理を取り消す
 	analyzer := &countedBlockingAnalyzer{started: make(chan struct{}), release: make(chan struct{})}
 	server := newTestServer(t, analyzer)
 	handler := server.Handler()
-	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":1}`)
+	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":31}`)
 	var state gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 		t.Fatal(err)
@@ -543,7 +543,7 @@ func TestAI先行要求を取り消すと別の待機要求を探し続ける(t 
 	analyzer := &cancellableBlockingAnalyzer{started: make(chan struct{}), release: make(chan struct{}), canceled: make(chan struct{})}
 	server := newTestServer(t, analyzer)
 	handler := server.Handler()
-	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":1}`)
+	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":31}`)
 	var state gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 		t.Fatal(err)
@@ -595,7 +595,7 @@ func Test取り消したAI探索の結果をKataGoの応答後も適用しない
 	}
 	server := newTestServer(t, engine)
 	handler := server.Handler()
-	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":1}`)
+	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":31}`)
 	var state gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 		t.Fatal(err)
@@ -637,7 +637,7 @@ func TestAI探索完了と要求取り消しが重なっても応答と適用状
 	}
 	server := newTestServer(t, engine)
 	handler := server.Handler()
-	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":1}`)
+	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":31}`)
 	var state gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 		t.Fatal(err)
@@ -685,7 +685,7 @@ func Test取り消した解析はエンジンが戻った後に結果を保存�
 	}
 	server := newTestServer(t, engine)
 	handler := server.Handler()
-	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":1}`)
+	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":31}`)
 	var state gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 		t.Fatal(err)
@@ -721,7 +721,7 @@ func Test解析完了と要求取り消しが重なっても応答と保存状�
 	}
 	server := newTestServer(t, engine)
 	handler := server.Handler()
-	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":1}`)
+	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":31}`)
 	var state gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 		t.Fatal(err)
@@ -766,7 +766,7 @@ func Test取り消した解析先行要求がエンジン前に戻る(t *testing
 	}
 	server := newTestServer(t, engine)
 	handler := server.Handler()
-	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":1}`)
+	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":31}`)
 	var state gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 		t.Fatal(err)
@@ -794,7 +794,7 @@ func Test取り消した解析先行要求がエンジン前に戻る(t *testing
 func Test名前の変更は古い名前を拒否する(t *testing.T) {
 	server := newTestServer(t, fixedAnalyzer{move: "pass"})
 	handler := server.Handler()
-	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":1}`)
+	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":31}`)
 	var state gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 		t.Fatal(err)
@@ -818,7 +818,7 @@ func Test名前の変更は古い名前を拒否する(t *testing.T) {
 func Test選択中のネストした変化を削除すると表示中の局面を解除する(t *testing.T) {
 	server := newTestServer(t, fixedAnalyzer{move: "pass"})
 	handler := server.Handler()
-	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":1}`)
+	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":31}`)
 	var state gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 		t.Fatal(err)
@@ -848,7 +848,7 @@ func Test待機要求が取り消されるたびに解析を停止する(t *test
 	analyzer := &cancellableBlockingAnalyzer{started: make(chan struct{}), canceled: make(chan struct{})}
 	server := newTestServer(t, analyzer)
 	handler := server.Handler()
-	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":1}`)
+	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":31}`)
 	var state gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 		t.Fatal(err)
@@ -903,7 +903,7 @@ func Test共有解析の取り消し後に新しい解析を開始できる(t *t
 	analyzer := &restartableAnalyzer{started: make(chan int, 2), release: make(chan struct{})}
 	server := newTestServer(t, analyzer)
 	handler := server.Handler()
-	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":1}`)
+	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":31}`)
 	var state gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 		t.Fatal(err)
@@ -941,7 +941,7 @@ func Test共有AI探索の取り消し後に新しいAI着手を開始できる(
 	analyzer := &restartableAIAnalyzer{started: make(chan int, 2), release: make(chan struct{})}
 	server := newTestServer(t, analyzer)
 	handler := server.Handler()
-	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":1}`)
+	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":31}`)
 	var state gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 		t.Fatal(err)

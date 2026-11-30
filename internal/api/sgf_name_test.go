@@ -121,7 +121,7 @@ func TestJSONが競合するアプリ名とGNを拒否する(t *testing.T) {
 	}
 	snapshot := session.Snapshot()
 	snapshot.RootProperties = append(snapshot.RootProperties, game.SGFProperty{Ident: "GN", Values: []string{"棋譜名"}})
-	record := importGameJSONRequest{SchemaVersion: userGameRecordSchemaVersion, RecordedAt: "2026-11-05T00:00:00Z", Name: "別名", HumanColor: ptr("B"), AIColor: ptr("W"), AILevel: ptr(1), Game: snapshot}
+	record := importGameJSONRequest{SchemaVersion: userGameRecordSchemaVersion, RecordedAt: "2026-11-05T00:00:00Z", Name: "別名", HumanColor: ptr("B"), AIColor: ptr("W"), AILevel: ptr(31), Game: snapshot}
 	contents, err := json.Marshal(record)
 	if err != nil {
 		t.Fatal(err)

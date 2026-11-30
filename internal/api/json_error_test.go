@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"go-practice/internal/apicontract"
 	"io"
 	"log/slog"
 	"net/http"
@@ -13,8 +14,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"go-practice/internal/apicontract"
 )
 
 func Test新規対局の既定値は項目を省略したときだけ使う(t *testing.T) {
@@ -26,7 +25,7 @@ func Test新規対局の既定値は項目を省略したときだけ使う(t *t
 	if err := json.Unmarshal(omitted.Body.Bytes(), &created); err != nil {
 		t.Fatal(err)
 	}
-	if value(created.AILevel) != apicontract.MinimumAILevel || value(created.HumanColor) != "B" {
+	if value(created.AILevel) != apicontract.DefaultAILevel || value(created.HumanColor) != apicontract.DefaultHumanColor {
 		t.Fatalf("省略時の既定値 = AIレベル%d、人%s", value(created.AILevel), value(created.HumanColor))
 	}
 
@@ -113,7 +112,7 @@ func Test共有検索の失敗は原因とともに一度ログに記録され�
 			t.Cleanup(func() { slog.SetDefault(previous) })
 
 			handler := newTestServer(t, fixedAnalyzer{move: "pass", err: errors.New("解析器との通信に失敗")}).Handler()
-			created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":1,"humanColor":"W"}`)
+			created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":31,"humanColor":"W"}`)
 			var state gameResponse
 			if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 				t.Fatal(err)
@@ -150,7 +149,7 @@ func Test保存に失敗した対局を作成済みとして記録しない(t *t
 	slog.SetDefault(slog.New(slog.NewJSONHandler(&logs, nil)))
 	t.Cleanup(func() { slog.SetDefault(previous) })
 
-	response := performJSON(t, server.Handler(), http.MethodPost, "/api/games", `{"boardSize":9,"aiLevel":1}`)
+	response := performJSON(t, server.Handler(), http.MethodPost, "/api/games", `{"boardSize":9,"aiLevel":31}`)
 	assertStatus(t, response, http.StatusInternalServerError)
 	if strings.Contains(logs.String(), "対局を作成しました") {
 		t.Fatalf("保存に失敗した対局が作成済みとして記録された：%s", logs.String())
@@ -162,7 +161,7 @@ func Test保存に失敗した対局を作成済みとして記録しない(t *t
 
 func Test取り消した要求ログが成功を報告しない(t *testing.T) {
 	handler := newTestServer(t, fixedAnalyzer{move: "pass"}).Handler()
-	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":1}`)
+	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":31}`)
 	var state gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 		t.Fatal(err)

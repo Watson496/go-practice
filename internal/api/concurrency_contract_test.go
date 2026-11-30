@@ -52,7 +52,7 @@ func TestAIagent解析により検索中に削除された局面が拒否され�
 	analyzer := &agentBlockingAnalyzer{started: make(chan struct{}), release: make(chan struct{}), canceled: make(chan struct{})}
 	server := newTestServer(t, analyzer)
 	handler := server.Handler()
-	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":1}`)
+	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":31}`)
 	var state gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 		t.Fatal(err)
@@ -93,7 +93,7 @@ func Test同じ局面と正規化後の手順のAIagent解析を共有する(t *
 		}
 		server.Handler().ServeHTTP(writer, request)
 	})
-	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":1}`)
+	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":31}`)
 	var state gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 		t.Fatal(err)
@@ -129,7 +129,7 @@ func Test通常解析と空手順のAIagent解析を共有する(t *testing.T) {
 		}
 		server.Handler().ServeHTTP(writer, request)
 	})
-	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":1}`)
+	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":31}`)
 	var state gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 		t.Fatal(err)
@@ -156,7 +156,7 @@ func Test通常解析と空手順のAIagent解析を共有する(t *testing.T) {
 func Test失敗したAIagent解析を同じ条件で再試行できる(t *testing.T) {
 	analyzer := &agentRetryAnalyzer{}
 	handler := newTestServer(t, analyzer).Handler()
-	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":1}`)
+	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":31}`)
 	var state gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 		t.Fatal(err)
@@ -178,7 +178,7 @@ func Test対局が削除されるとAIagent解析が停止する(t *testing.T) {
 	analyzer := &agentBlockingAnalyzer{started: make(chan struct{}), release: make(chan struct{}), canceled: make(chan struct{})}
 	server := newTestServer(t, analyzer)
 	handler := server.Handler()
-	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":1}`)
+	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":31}`)
 	var state gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 		t.Fatal(err)
@@ -200,7 +200,7 @@ func Test対局が削除されるとAIagent解析が停止する(t *testing.T) {
 func TestAIagent解析を要求元が中止すると499を記録する(t *testing.T) {
 	analyzer := &agentBlockingAnalyzer{started: make(chan struct{}), release: make(chan struct{}), canceled: make(chan struct{})}
 	handler := newTestServer(t, analyzer).Handler()
-	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":1}`)
+	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":31}`)
 	var state gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 		t.Fatal(err)
@@ -227,7 +227,7 @@ func TestAIagent解析を要求元が中止すると499を記録する(t *testin
 func Test中止したAIagent解析を同じ条件で再開できる(t *testing.T) {
 	analyzer := &restartableAnalyzer{started: make(chan int, 2), release: make(chan struct{})}
 	handler := newTestServer(t, analyzer).Handler()
-	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":1}`)
+	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":31}`)
 	var state gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 		t.Fatal(err)
@@ -276,7 +276,7 @@ func Test表示中の局面の選択前に要求元が中止すると499を記�
 func Test変化削除により確認後に追加された局面が拒否される(t *testing.T) {
 	server := newTestServer(t, fixedAnalyzer{move: "pass"})
 	handler := server.Handler()
-	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":1}`)
+	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":31}`)
 	var state gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 		t.Fatal(err)
@@ -311,7 +311,7 @@ func Test共有検索の継続中に取り消したAI待機要求が削除され
 	analyzer := &cancellableBlockingAnalyzer{started: make(chan struct{}), release: make(chan struct{}), canceled: make(chan struct{})}
 	server := newTestServer(t, analyzer)
 	handler := server.Handler()
-	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":1}`)
+	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":31}`)
 	var state gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 		t.Fatal(err)

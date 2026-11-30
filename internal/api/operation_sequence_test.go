@@ -32,7 +32,7 @@ func TestHTTP操作列が失敗時の巻き戻しと往復を保つ(t *testing.T
 		}
 		var initial gameResponse
 		if source := sources[int(seed)%len(sources)]; source == "" {
-			created := createGameForTest(t, server.Handler(), `{"boardSize":9,"aiLevel":1}`)
+			created := createGameForTest(t, server.Handler(), `{"boardSize":9,"aiLevel":31}`)
 			assertStatus(t, created, http.StatusCreated)
 			if err := json.Unmarshal(created.Body.Bytes(), &initial); err != nil {
 				t.Fatal(err)

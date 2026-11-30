@@ -17,7 +17,7 @@ func Test並べ替えていない対局は並べ替えた対局より前に開�
 	handler := server.Handler()
 	ids := make([]string, 3)
 	for index := range ids {
-		created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":1}`)
+		created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":31}`)
 		var state gameResponse
 		if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 			t.Fatal(err)
@@ -36,7 +36,7 @@ func Test並べ替えていない対局は並べ替えた対局より前に開�
 	assertStatus(t, reordered, http.StatusOK)
 	assertGameOrder(t, reordered.Body.Bytes(), ids[2], ids[0], ids[1])
 
-	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":1}`)
+	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":31}`)
 	var newest gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &newest); err != nil {
 		t.Fatal(err)
@@ -55,7 +55,7 @@ func Test壊れた並び順を報告して正常な対局を読み込む(t *test
 	if err != nil {
 		t.Fatal(err)
 	}
-	created := createGameForTest(t, server.Handler(), `{"boardSize":9,"aiLevel":1}`)
+	created := createGameForTest(t, server.Handler(), `{"boardSize":9,"aiLevel":31}`)
 	var state gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 		t.Fatal(err)
@@ -96,8 +96,8 @@ func Test保存した対局の並び順を変更して再起動後に復元す�
 		t.Fatal(err)
 	}
 	handler := server.Handler()
-	first := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":1,"humanColor":"B"}`)
-	second := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":1,"humanColor":"B"}`)
+	first := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":31,"humanColor":"B"}`)
+	second := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":31,"humanColor":"B"}`)
 	var firstGame, secondGame gameResponse
 	if err := json.Unmarshal(first.Body.Bytes(), &firstGame); err != nil {
 		t.Fatal(err)
@@ -128,7 +128,7 @@ func Test並べ替えは重複を拒否して同時に増減した対局を保�
 		t.Fatal(err)
 	}
 	handler := server.Handler()
-	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":1,"humanColor":"B"}`)
+	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":31,"humanColor":"B"}`)
 	var state gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 		t.Fatal(err)
@@ -156,8 +156,8 @@ func Test対局を削除した並び順を再起動後にも保持する(t *test
 		t.Fatal(err)
 	}
 	handler := server.Handler()
-	first := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":1,"humanColor":"B"}`)
-	second := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":1,"humanColor":"B"}`)
+	first := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":31,"humanColor":"B"}`)
+	second := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":31,"humanColor":"B"}`)
 	var firstGame, secondGame gameResponse
 	if err := json.Unmarshal(first.Body.Bytes(), &firstGame); err != nil {
 		t.Fatal(err)

@@ -11,7 +11,7 @@ import (
 
 func createResignedGame(t *testing.T, handler http.Handler) gameResponse {
 	t.Helper()
-	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":1}`)
+	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":31}`)
 	var state gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 		t.Fatal(err)
@@ -26,7 +26,7 @@ func createResignedGame(t *testing.T, handler http.Handler) gameResponse {
 
 func createResignedGameAfterPass(t *testing.T, handler http.Handler) gameResponse {
 	t.Helper()
-	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":1}`)
+	created := createGameForTest(t, handler, `{"boardSize":9,"aiLevel":31}`)
 	var state gameResponse
 	if err := json.Unmarshal(created.Body.Bytes(), &state); err != nil {
 		t.Fatal(err)

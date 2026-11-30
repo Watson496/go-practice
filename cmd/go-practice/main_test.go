@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"flag"
 	"io"
 	"net/http"
@@ -8,6 +9,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"go-practice/internal/api"
 )
 
 func newAppHandler(apiHandler http.Handler, webDir string, apiOnly bool) (http.Handler, error) {
@@ -53,10 +56,37 @@ func Test起動処理が最初に欠落しているKataGo依存関係を報告�
 	}
 }
 
-func Test起動処理が保存先の検証理由を保持する(t *testing.T) {
+func TestHumanSLモデルをユーザーのモデルディレクトリから検出する(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	modelDir := filepath.Join(home, "Library", "Application Support", "KataGo", "models")
+	if got := discoverKataGo().HumanModel; got != "" {
+		t.Fatalf("モデル配置前の検出結果 = %q", got)
+	}
+	if err := os.MkdirAll(modelDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(modelDir, humanSLModelName)
+	writeTestFile(t, path, "テスト用")
+	if got := discoverKataGo().HumanModel; got != path {
+		t.Fatalf("モデルの検出先 = %q、期待値 = %q", got, path)
+	}
+}
+
+func TestHumanSLモデルが見つからないと起動を拒否する(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
 	dependencies := makeTestDependencies(t)
-	err := runServe(append(dependencies, "--data-dir", "   ", "--api-only"))
-	if err == nil {
+	err := runServe(append(dependencies[:len(dependencies)-2], "--api-only"))
+	var missing *missingKataGoDependencyError
+	if !errors.As(err, &missing) || missing.name != "KataGo HumanSLモデル" {
+		t.Fatalf("起動時のエラー = %v", err)
+	}
+}
+
+func Test起動処理が保存先の検証理由を保持する(t *testing.T) {
+	err := runServe(append(makeTestDependencies(t), "--data-dir", "   ", "--api-only"))
+	if !errors.Is(err, api.ErrMissingDataDirectory) {
 		t.Fatalf("起動時のエラー = %v", err)
 	}
 }
@@ -72,21 +102,21 @@ func Test起動処理が不正な待受アドレスを日本語で報告する(t
 func makeTestDependencies(t *testing.T) []string {
 	t.Helper()
 	directory := t.TempDir()
-	paths := make([]string, 3)
-	for index, name := range []string{"katago", "model", "config"} {
+	paths := make([]string, 4)
+	for index, name := range []string{"katago", "model", "config", humanSLModelName} {
 		paths[index] = filepath.Join(directory, name)
 		writeTestFile(t, paths[index], "テスト用")
 	}
 	if err := os.Chmod(paths[0], 0o700); err != nil {
 		t.Fatal(err)
 	}
-	return []string{"--katago", paths[0], "--model", paths[1], "--config", paths[2]}
+	return []string{"--katago", paths[0], "--model", paths[1], "--config", paths[2], "--human-model", paths[3]}
 }
 
 func TestKataGoの依存物には用途に合うファイルが必要になる(t *testing.T) {
 	dependencies := makeTestDependencies(t)
 	directory := t.TempDir()
-	for _, option := range []string{"--katago", "--model", "--config"} {
+	for _, option := range []string{"--katago", "--model", "--config", "--human-model"} {
 		args := append([]string(nil), dependencies...)
 		for index := range args {
 			if args[index] == option {

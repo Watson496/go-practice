@@ -2,7 +2,7 @@ import { Button, Group, Modal, Select, Stack, Text } from "@mantine/core";
 import { useState } from "react";
 import type { Color, GameResponse } from "./api";
 import {
-  aiLevelDescriptions,
+  aiLevelHelpText,
   aiLevels,
   type ConfiguredSettings,
   humanColors,
@@ -80,7 +80,7 @@ function GameSettingsForm(
         </Text>
         {aiLevel !== null ? (
           <Text size="xs" c="dimmed">
-            {aiLevelDescriptions[aiLevel]}
+            {aiLevelHelpText}
           </Text>
         ) : null}
         <Group justify="flex-end" gap="xs">
