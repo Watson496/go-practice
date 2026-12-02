@@ -70,36 +70,28 @@ func Test解析により不正なSGFが拒否される(t *testing.T) {
 }
 
 func Test深すぎる変化を理由付きで拒否する(t *testing.T) {
-	withinLimit := strings.Repeat("(;", 4096) + strings.Repeat(")", 4096)
+	withinLimit := strings.Repeat("(;", maximumGameTreeDepth) + strings.Repeat(")", maximumGameTreeDepth)
 	if _, err := parse(withinLimit); err != nil {
 		t.Fatalf("上限ちょうどの変化を拒否した：%v", err)
 	}
 
-	source := strings.Repeat("(;", 4097) + strings.Repeat(")", 4097)
-	if _, err := parse(source); err == nil {
-		t.Fatal("上限を超えた変化の深さを受け付けました")
-	} else {
-		var limit *inputSizeLimitError
-		if !errors.As(err, &limit) {
-			t.Fatalf("上限超過のエラー種類 = %T", err)
-		}
+	overLimit := "(;" + withinLimit + ")"
+	var limit *inputSizeLimitError
+	if _, err := parse(overLimit); !errors.As(err, &limit) || limit.kind != inputDepthLimit {
+		t.Fatalf("深さ超過のエラー = %v", err)
 	}
 }
 
 func Test局面数の上限を境界で検査する(t *testing.T) {
-	withinLimit := "(" + strings.Repeat(";", 4096) + ")"
+	withinLimit := "(" + strings.Repeat(";", maximumGameTreeNodes) + ")"
 	if _, err := parse(withinLimit); err != nil {
 		t.Fatalf("上限ちょうどの局面を拒否した：%v", err)
 	}
 
-	overLimit := "(" + strings.Repeat(";", 4097) + ")"
-	if _, err := parse(overLimit); err == nil {
-		t.Fatal("上限を超えた局面数を受け付けました")
-	} else {
-		var limit *inputSizeLimitError
-		if !errors.As(err, &limit) {
-			t.Fatalf("上限超過のエラー種類 = %T", err)
-		}
+	overLimit := "(" + strings.Repeat(";", maximumGameTreeNodes+1) + ")"
+	var limit *inputSizeLimitError
+	if _, err := parse(overLimit); !errors.As(err, &limit) || limit.kind != inputNodeLimit {
+		t.Fatalf("局面数超過のエラー = %v", err)
 	}
 }
 

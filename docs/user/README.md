@@ -30,6 +30,7 @@ Go Practiceで対局する人や、保存した棋譜を検討する人向けの
 - [局面へのメモと印の追加](how-to/annotate-position.md)
 - [AI agentへのMCPサーバーの登録](how-to/connect-ai-agent.md)
 - [AI agentとの局面検討](how-to/ai-agent.md)
+- [定石・布石資料の登録](how-to/register-joseki.md)
 
 ### 棋譜ファイルと保存した対局
 
@@ -44,6 +45,7 @@ Go Practiceで対局する人や、保存した棋譜を検討する人向けの
 - [対局の設定](reference/game-settings.md)
 - [棋譜形式と保存の上限](reference/game-record-formats.md)
 - [MCPツール](reference/mcp-tools.md)
+- [定石・布石資料の設定ファイル](reference/joseki-config.md)
 
 ## 解説
 

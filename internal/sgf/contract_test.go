@@ -482,35 +482,6 @@ func Test結果が死石を除いた計算と違えば拒否する(t *testing.T)
 	}
 }
 
-func Test局面数と括弧の深さの境界を検査する(t *testing.T) {
-	var nodes strings.Builder
-	nodes.WriteString("(;FF[4]SZ[5]")
-	for index := 1; index < 4096; index++ {
-		if index%2 == 1 {
-			nodes.WriteString(";B[aa]")
-		} else {
-			nodes.WriteString(";W[bb]")
-		}
-	}
-	nodes.WriteByte(')')
-	if _, err := parse(nodes.String()); err != nil {
-		t.Fatalf("局面数の上限ちょうどを解析できません：%v", err)
-	}
-	tooManyNodes := strings.TrimSuffix(nodes.String(), ")") + ";B[cc])"
-	if _, err := parse(tooManyNodes); err == nil || !IsInputSizeLimit(err) {
-		t.Fatalf("局面数超過のエラー = %v", err)
-	}
-
-	deep := strings.Repeat("(;C[x]", maximumGameTreeDepth) + strings.Repeat(")", maximumGameTreeDepth)
-	if _, err := parse(deep); err != nil {
-		t.Fatalf("括弧の深さの上限ちょうどを解析できません：%v", err)
-	}
-	tooDeep := "(;C[x]" + deep + ")"
-	if _, err := parse(tooDeep); err == nil || !IsInputSizeLimit(err) {
-		t.Fatalf("括弧の深さ超過のエラー = %v", err)
-	}
-}
-
 func Fuzz受け付けたSGFは安定して往復する(f *testing.F) {
 	for _, source := range []string{
 		"(;FF[4]SZ[5])",

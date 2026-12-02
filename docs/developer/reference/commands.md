@@ -29,4 +29,6 @@
 
 KataGoの追加設定は`--override-config`で指定する。HumanSLモデルを自動検出できない場合は、`--human-model`でモデルファイルのパスを指定する。配信するフロントエンドの成果物は`--web-dir`で指定する。起動時の指定方法は、[待受アドレスの変更](../../user/how-to/change-listen-address.md)、[対局の保存先の変更](../../user/how-to/change-data-directory.md)、[KataGoの実行ファイル・モデル・解析設定の指定](../../user/how-to/configure-katago.md)を参照する。
 
+外部の定石・布石SGFの登録設定は`--joseki-config`で指定する。設定形式は[定石・布石資料の設定ファイル](../../user/reference/joseki-config.md)を参照する。
+
 ログレベルは`debug`、`info`、`warn`、`error`のいずれかで、既定値は`info`である。アプリとMCPサーバーは環境変数`LOG_LEVEL`を参照する。`--log-level`を指定した場合はコマンドラインの値を優先する。

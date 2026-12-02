@@ -42,9 +42,9 @@ func DecodeGameWithDeadStoneEstimator(source, id string, estimateDeadStones Dead
 	if err := validatePropertyPlacement(root, true); err != nil {
 		return nil, withDecodeReason(reasonProperty, err)
 	}
-	gameType, gameTypeExplicit := root.Value("GM")
-	if gameTypeExplicit && gameType != "1" {
-		return nil, decodeErrorf(reasonGameType, "SGFの対局種別GM[%s]には対応していません。囲碁を表すGM[1]だけを読み込めます", gameType)
+	gameTypeExplicit, err := validateGoGameType(root)
+	if err != nil {
+		return nil, err
 	}
 	fileFormat, hasFileFormat := root.Value("FF")
 	if !hasFileFormat {
@@ -62,10 +62,7 @@ func DecodeGameWithDeadStoneEstimator(source, id string, estimateDeadStones Dead
 	}
 	size, err := rootBoardSize(root)
 	if err != nil {
-		return nil, withDecodeReason(reasonBoardSize, err)
-	}
-	if !game.IsSupportedBoardSize(size) {
-		return nil, decodeErrorf(reasonBoardSize, "SGFの盤サイズ%dには対応していません", size)
+		return nil, err
 	}
 	if err := validateAuxiliaryProperties(root, size); err != nil {
 		return nil, withDecodeReason(reasonProperty, err)
@@ -99,23 +96,9 @@ func DecodeGameWithDeadStoneEstimator(source, id string, estimateDeadStones Dead
 	if !komiExplicit && handicap > 0 {
 		komi = game.DefaultHandicapKomi
 	}
-	setup := make(map[string]string)
-	for _, entry := range []struct {
-		ident string
-		color string
-	}{{"AB", "B"}, {"AW", "W"}} {
-		for _, value := range root.Values(entry.ident) {
-			points, err := expandPoints(value, size)
-			if err != nil {
-				return nil, withDecodeReason(reasonSetup, err)
-			}
-			for _, point := range points {
-				if previous := setup[point]; previous != "" {
-					return nil, decodeErrorf(reasonSetup, "初期配置の座標%sが重複しています", point)
-				}
-				setup[point] = entry.color
-			}
-		}
+	setup, err := setupStones(root, size)
+	if err != nil {
+		return nil, err
 	}
 	if handicapExplicit {
 		blackStones := 0
@@ -128,16 +111,7 @@ func DecodeGameWithDeadStoneEstimator(source, id string, estimateDeadStones Dead
 			return nil, decodeErrorf(reasonSetup, "SGFの置き碁の石数HA[%d]が黒の初期配置ABの石数%dと一致しません", handicap, blackStones)
 		}
 	}
-	initialPlayer := "B"
-	if handicap > 0 {
-		initialPlayer = "W"
-	}
-	if value, ok := root.Value("PL"); ok {
-		initialPlayer = value
-	} else if color, ok := firstMoveColor(root); ok {
-		initialPlayer = color
-	}
-	session, err := game.NewSessionWithSetup(id, size, komi, handicap, setup, initialPlayer)
+	session, err := game.NewSessionWithSetup(id, size, komi, handicap, setup, initialTurn(root, handicap))
 	if err != nil {
 		if game.IsSetupGroupWithoutLiberties(err) {
 			return nil, withDecodeReason(reasonSetupGroupWithoutLiberties, err)
@@ -305,7 +279,7 @@ func deadStonesFromTerritory(root *node, position game.Snapshot) ([]string, bool
 			opponent = "W"
 		}
 		for _, value := range points {
-			coordinates, err := expandPoints(value, position.BoardSize)
+			coordinates, err := ExpandPoints(value, position.BoardSize)
 			if err != nil {
 				return nil, false, err
 			}
@@ -389,11 +363,7 @@ func validateAuxiliaryProperties(rootNode *node, boardSize int) error {
 			for valueIndex, value := range property.Values {
 				switch {
 				case auxiliaryPointListProperties[property.Ident]:
-					expectedComponents := 1
-					if strings.Contains(value, ":") {
-						expectedComponents = 2
-					}
-					if len(property.ComposeValues) != len(property.Values) || len(property.ComposeValues[valueIndex]) != expectedComponents {
+					if !validPointListSeparator(property, valueIndex) {
 						return fmt.Errorf("SGFのプロパティ%sの圧縮座標の区切りが不正です", property.Ident)
 					}
 					if value == "" && (property.Ident == "DD" || property.Ident == "VW") {
@@ -429,8 +399,16 @@ var auxiliaryPointListProperties = map[string]bool{
 	"TR": true, "TB": true, "TW": true, "VW": true,
 }
 
-func validateNodePropertyPlacement(node *node, root bool) error {
-	if err := game.ValidateSGFPropertyList(gameProperties(node.Properties), root); err != nil {
+func validPointListSeparator(prop property, index int) bool {
+	expectedComponents := 1
+	if strings.Contains(prop.Values[index], ":") {
+		expectedComponents = 2
+	}
+	return len(prop.ComposeValues) == len(prop.Values) && len(prop.ComposeValues[index]) == expectedComponents
+}
+
+func validatePropertyList(properties []game.SGFProperty, root bool) error {
+	if err := game.ValidateSGFPropertyList(properties, root); err != nil {
 		var propertyError *game.SGFPropertyError
 		if errors.As(err, &propertyError) {
 			if propertyError.Kind == game.SGFPropertyPlacementError {
@@ -443,11 +421,19 @@ func validateNodePropertyPlacement(node *node, root bool) error {
 		}
 		return withDecodeReason(reasonProperty, err)
 	}
+	return nil
+}
+
+func validateNodePropertyPlacement(node *node, root bool) error {
+	properties := gameProperties(node.Properties)
+	if err := validatePropertyList(properties, root); err != nil {
+		return err
+	}
 	_, _, hasMove := nodeMove(node)
 	if root && hasMove {
 		return decodeErrorf(reasonMove, "SGFの開始局面に着手を置くことはできません")
 	}
-	if err := game.ValidateSGFPropertyPlacement(gameProperties(node.Properties), hasMove); err != nil {
+	if err := game.ValidateSGFPropertyPlacement(properties, hasMove); err != nil {
 		return withDecodeReason(reasonPlacement, err)
 	}
 	for _, property := range node.Properties {
@@ -469,7 +455,7 @@ func validateNodePropertyPlacement(node *node, root bool) error {
 		return decodeErrorf(reasonMove, "%v", err)
 	}
 	if root {
-		if err := validateRecordedDate(gameProperties(node.Properties)); err != nil {
+		if err := validateRecordedDate(properties); err != nil {
 			return decodeErrorf(reasonDate, "SGFの%v", err)
 		}
 	}
@@ -565,6 +551,19 @@ func (importer gameImporter) importNode(node *node, root bool) (string, error) {
 	return mainEnd, nil
 }
 
+func initialTurn(root *node, handicap int) string {
+	if player, ok := root.Value("PL"); ok {
+		return player
+	}
+	if color, ok := firstMoveColor(root); ok {
+		return color
+	}
+	if handicap > 0 {
+		return "W"
+	}
+	return "B"
+}
+
 func firstMoveColor(root *node) (string, bool) {
 	colors := make(map[string]bool, 2)
 	stack := []*node{root}
@@ -635,46 +634,75 @@ func rootBoardSize(root *node) (int, error) {
 	parts := strings.Split(value, ":")
 	for _, property := range root.Properties {
 		if property.Ident == "SZ" && (len(property.ComposeValues) != 1 || len(property.ComposeValues[0]) != len(parts)) {
-			return 0, fmt.Errorf("SGFの盤サイズSZの区切りが不正です")
+			return 0, decodeErrorf(reasonBoardSize, "SGFの盤サイズSZの区切りが不正です")
 		}
 	}
 	if len(parts) > 2 || (len(parts) == 2 && parts[0] != parts[1]) {
-		return 0, fmt.Errorf("SGFは正方形の盤だけに対応しています：SZ[%s]", value)
+		return 0, decodeErrorf(reasonBoardSize, "SGFは正方形の盤だけに対応しています：SZ[%s]", value)
 	}
 	for _, part := range parts {
 		if !unsignedIntegerPattern.MatchString(part) {
-			return 0, fmt.Errorf("SGFの盤サイズ%qが不正です", value)
+			return 0, decodeErrorf(reasonBoardSize, "SGFの盤サイズ%qが不正です", value)
 		}
 	}
 	size, err := strconv.Atoi(parts[0])
 	if err != nil {
-		return 0, fmt.Errorf("SGFの盤サイズ%qが不正です", value)
+		return 0, decodeErrorf(reasonBoardSize, "SGFの盤サイズ%qが不正です", value)
+	}
+	if !game.IsSupportedBoardSize(size) {
+		return 0, decodeErrorf(reasonBoardSize, "SGFの盤サイズ%dには対応していません", size)
 	}
 	return size, nil
 }
 
-func expandPoints(value string, size int) ([]string, error) {
-	parts := strings.Split(value, ":")
-	if len(parts) == 1 {
-		point, err := sgfToGTP(parts[0], size)
-		if err != nil || point == "pass" {
-			return nil, fmt.Errorf("初期配置の座標%qが不正です", value)
+func setupStones(node *node, size int) (map[string]string, error) {
+	var setup map[string]string
+	for _, prop := range node.Properties {
+		var color string
+		switch prop.Ident {
+		case "AB":
+			color = "B"
+		case "AW":
+			color = "W"
+		case "AE":
+		default:
+			continue
 		}
-		return []string{point}, nil
+		for index, value := range prop.Values {
+			if !validPointListSeparator(prop, index) {
+				return nil, decodeErrorf(reasonSetup, "SGFのプロパティ%sの圧縮座標の区切りが不正です", prop.Ident)
+			}
+			points, err := ExpandPoints(value, size)
+			if err != nil {
+				return nil, withDecodeReason(reasonSetup, err)
+			}
+			for _, point := range points {
+				if _, exists := setup[point]; exists {
+					return nil, decodeErrorf(reasonSetup, "初期配置の座標%sが重複しています", point)
+				}
+				if setup == nil {
+					setup = make(map[string]string)
+				}
+				setup[point] = color
+			}
+		}
 	}
-	if len(parts) != 2 || len(parts[0]) != 2 || len(parts[1]) != 2 {
-		return nil, fmt.Errorf("圧縮した座標範囲%qが不正です", value)
-	}
-	x1, y1 := int(parts[0][0]-'a'), int(parts[0][1]-'a')
-	x2, y2 := int(parts[1][0]-'a'), int(parts[1][1]-'a')
-	if x1 < 0 || y1 < 0 || x2 < x1 || y2 < y1 || x2 >= size || y2 >= size {
-		return nil, fmt.Errorf("圧縮した座標範囲%qが不正です", value)
+	return setup, nil
+}
+
+// ExpandPoints はSGFの単独座標または圧縮範囲をGTP座標の一覧に変換する。
+func ExpandPoints(value string, size int) ([]string, error) {
+	x1, y1, x2, y2, ok := coordinate.SGFPointRange(value, size)
+	if !ok {
+		if strings.Contains(value, ":") {
+			return nil, fmt.Errorf("圧縮した座標範囲%qが不正です", value)
+		}
+		return nil, fmt.Errorf("初期配置の座標%qが不正です", value)
 	}
 	points := make([]string, 0, (x2-x1+1)*(y2-y1+1))
 	for y := y1; y <= y2; y++ {
 		for x := x1; x <= x2; x++ {
-			point, _ := sgfToGTP(string([]byte{'a' + byte(x), 'a' + byte(y)}), size)
-			points = append(points, point)
+			points = append(points, coordinate.FormatGTP(x, size-y))
 		}
 	}
 	return points, nil
@@ -684,13 +712,10 @@ func sgfToGTP(value string, size int) (string, error) {
 	if value == "" || value == "tt" {
 		return "pass", nil
 	}
-	if len(value) != 2 {
+	x, y, ok := coordinate.ParseSGFPoint(value)
+	if !ok {
 		return "", fmt.Errorf("SGFの座標%qが不正です", value)
 	}
-	if value[0] < 'a' || value[0] > 'z' || value[1] < 'a' || value[1] > 'z' {
-		return "", fmt.Errorf("SGFの座標%qが不正です", value)
-	}
-	x, y := int(value[0]-'a'), int(value[1]-'a')
 	if x >= size || y >= size {
 		return "", fmt.Errorf("SGFの座標%qが盤外です", value)
 	}
@@ -746,4 +771,12 @@ func parseSGFDecimal(value string, signed bool) (float64, error) {
 		return 0, fmt.Errorf("数値%qがSGFの10進表記ではありません", value)
 	}
 	return strconv.ParseFloat(value, 64)
+}
+
+func validateGoGameType(root *node) (bool, error) {
+	gameType, explicit := root.Value("GM")
+	if explicit && gameType != "1" {
+		return explicit, decodeErrorf(reasonGameType, "SGFの対局種別GM[%s]には対応していません。囲碁を表すGM[1]だけを読み込めます", gameType)
+	}
+	return explicit, nil
 }

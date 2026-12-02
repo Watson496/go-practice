@@ -584,7 +584,7 @@ func (s *server) handle(ctx context.Context, call request) (any, *rpcError) {
 		}
 		s.lifecycle = lifecycleAwaitingReady
 		s.mu.Unlock()
-		return map[string]any{"protocolVersion": supportedProtocolVersion, "capabilities": map[string]any{"tools": map[string]any{"listChanged": false}}, "serverInfo": map[string]any{"name": version.Name, "version": version.Current}, "instructions": "局面検討では最初にget_selected_positionを呼び、応答のcontextIdを後続の解析と変化に使ってください。"}, nil
+		return map[string]any{"protocolVersion": supportedProtocolVersion, "capabilities": map[string]any{"tools": map[string]any{"listChanged": false}}, "serverInfo": map[string]any{"name": version.Name, "version": version.Current}, "instructions": "実戦の局面検討では最初にget_selected_positionを呼び、応答のcontextIdを後続の解析と変化に使ってください。定石や布石が関係する質問では、質問に応じて盤面・手順・語句からsearch_josekiで資料を探し、get_josekiで原文と変化を確認してください。戦法名など資料だけで調べられる質問には、対局を指定せず語句で検索できます。実戦での適用は全盤の配置と具体的な手順で確かめてください。"}, nil
 	case "notifications/initialized":
 		return nil, &rpcError{Code: -32600, Message: "初期化完了は通知として送信してください"}
 	case "ping":
@@ -978,7 +978,12 @@ var argumentLabels = map[string]string{
 	"contents":          "棋譜の内容",
 }
 
-func argumentLabel(name string) string { return argumentLabels[name] }
+func argumentLabel(name string) string {
+	if label := argumentLabels[name]; label != "" {
+		return label
+	}
+	return name
+}
 
 var argumentDescriptions = map[string]string{
 	"contextId":         "get_selected_positionなどが返した局面の識別情報。",
@@ -1017,7 +1022,7 @@ var toolDefinitions = buildToolDefinitions()
 var toolDefinitionsByName = indexToolDefinitions(toolDefinitions)
 
 func buildToolDefinitions() []map[string]any {
-	return []map[string]any{
+	return append(josekiTools(), []map[string]any{
 		tool("get_selected_position", "表示中の局面を取得", "局面検討の最初に呼び、画面で表示中の局面、盤面、既存のKataGo解析を取得する。応答のcontextIdは、その局面を基準にする後続のツール呼び出しに使う。", nil, nil, true, false),
 		tool("select_position", "棋譜の局面へ移動", "ユーザーと一緒に確認する既存局面を選び、アプリの盤面も移動する。内部探索には使わない。移動後のツール呼び出しには、このツールが返す新しいcontextIdを使う。", map[string]any{"contextId": stringSchema(), "nodeId": stringSchema()}, []string{"contextId", "nodeId"}, false, false),
 		tool("analyze_position", "KataGoで局面または変化を解析", "contextIdで指定した局面からsequenceの着手列を進め、その末尾をKataGoで解析する。", map[string]any{"contextId": stringSchema(), "sequence": map[string]any{"type": "array", "items": stringSchema(), "maxItems": apicontract.MaximumAnalysisSequenceSize, "default": []string{}}, "maxVisits": map[string]any{"type": "integer", "minimum": apicontract.MinimumAnalysisVisits, "maximum": apicontract.MaximumAnalysisVisits, "default": apicontract.DefaultAgentAnalysisVisits}}, []string{"contextId"}, true, false),
@@ -1044,7 +1049,7 @@ func buildToolDefinitions() []map[string]any {
 		tool("import_json", "JSONを読み込む", "Go Practiceが書き出したJSON文字列を読み込む。", fields("contents"), []string{"contents"}, false, false),
 		tool("export_sgf", "SGFを書き出す", "対局をSGF文字列として書き出す。", fields("gameId"), []string{"gameId"}, true, false),
 		tool("export_json", "JSONを書き出す", "対局を再び読み込めるJSON文字列として書き出す。", fields("gameId"), []string{"gameId"}, true, false),
-	}
+	}...)
 }
 
 func indexToolDefinitions(definitions []map[string]any) map[string]map[string]any {
@@ -1072,7 +1077,11 @@ func fields(names ...string) map[string]any {
 	return result
 }
 func tool(name, title, description string, properties map[string]any, required []string, readOnly, destructive bool) map[string]any {
-	return map[string]any{"name": name, "title": title, "description": description, "inputSchema": objectSchema(properties, required), "annotations": map[string]any{"readOnlyHint": readOnly, "destructiveHint": destructive, "openWorldHint": false}}
+	return toolWithInputSchema(name, title, description, objectSchema(properties, required), readOnly, destructive)
+}
+
+func toolWithInputSchema(name, title, description string, inputSchema map[string]any, readOnly, destructive bool) map[string]any {
+	return map[string]any{"name": name, "title": title, "description": description, "inputSchema": inputSchema, "annotations": map[string]any{"readOnlyHint": readOnly, "destructiveHint": destructive, "openWorldHint": false}}
 }
 func objectSchema(properties map[string]any, required []string) map[string]any {
 	if properties == nil {
@@ -1096,6 +1105,10 @@ func (s *server) executeValidatedTool(ctx context.Context, name string, argument
 	switch name {
 	case "get_selected_position":
 		return s.http(ctx, http.MethodGet, "/api/agent/context", nil)
+	case "search_joseki":
+		return s.http(ctx, http.MethodPost, "/api/agent/joseki/search", arguments)
+	case "get_joseki":
+		return s.http(ctx, http.MethodPost, "/api/agent/joseki/detail", arguments)
 	case "select_position":
 		return s.http(ctx, http.MethodPost, "/api/agent/navigation", arguments)
 	case "analyze_position":
@@ -1168,6 +1181,16 @@ func validateToolArguments(name string, arguments json.RawMessage) (json.RawMess
 	if err != nil {
 		return nil, nil, err
 	}
+	if requestType := josekiRequestType(name); requestType != nil {
+		raw := arguments
+		if len(raw) == 0 {
+			raw = json.RawMessage("{}")
+		}
+		if err := apicontract.ValidateJSONShape(raw, requestType); err != nil {
+			return nil, nil, err
+		}
+		return raw, args, nil
+	}
 	schema, _ := definition["inputSchema"].(map[string]any)
 	properties, _ := schema["properties"].(map[string]any)
 	argumentNames := make([]string, 0, len(args))
@@ -1198,11 +1221,7 @@ func validateToolArguments(name string, arguments json.RawMessage) (json.RawMess
 		if err := validateJSONType(argumentLabel(key), args[key], property); err != nil {
 			return nil, nil, err
 		}
-		if property["type"] == "integer" {
-			var value float64
-			_ = json.Unmarshal(args[key], &value)
-			args[key] = json.RawMessage(strconv.FormatInt(int64(value), 10))
-		}
+
 	}
 	if required, ok := schema["required"].([]string); ok {
 		for _, key := range required {
@@ -1219,7 +1238,7 @@ func validateToolArguments(name string, arguments json.RawMessage) (json.RawMess
 }
 
 func validateJSONType(name string, raw json.RawMessage, schema map[string]any) error {
-	if bytes.Equal(bytes.TrimSpace(raw), []byte("null")) {
+	if isJSONNull(raw) {
 		return fmt.Errorf("%sには空値を指定できません", name)
 	}
 	switch schema["type"] {
@@ -1263,7 +1282,7 @@ func decodeArguments(arguments json.RawMessage) (map[string]json.RawMessage, err
 	if len(arguments) == 0 {
 		return map[string]json.RawMessage{}, nil
 	}
-	if err := jsonstructure.ValidateObjectFields(arguments, nil); err != nil {
+	if err := jsonstructure.ValidateObject(arguments, nil); err != nil {
 		return nil, fmt.Errorf("引数が不正です：%w", err)
 	}
 	var args map[string]json.RawMessage

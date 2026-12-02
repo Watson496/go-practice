@@ -58,7 +58,21 @@ func (node *node) Value(ident string) (string, bool) {
 
 // parse は未知のプロパティと変化を保持してSGFの棋譜集合を読み込む。
 func parse(source string) (*collection, error) {
-	parser := treeParser{source: source}
+	collection, err := parseCollection(source, maximumParsedGameTreeNodes)
+	if err != nil {
+		return nil, err
+	}
+	for _, root := range collection.games {
+		collapseMainLineEndMarker(root)
+	}
+	if countNodes(collection.games) > maximumGameTreeNodes {
+		return nil, &inputSizeLimitError{kind: inputNodeLimit, cause: (&treeParser{index: len(source)}).errorf("棋譜の局面数が多すぎます")}
+	}
+	return collection, nil
+}
+
+func parseCollection(source string, nodeLimit int) (*collection, error) {
+	parser := treeParser{source: source, nodeLimit: nodeLimit}
 	collection := &collection{}
 	parser.space()
 	for parser.peek() == '(' {
@@ -75,12 +89,6 @@ func parse(source string) (*collection, error) {
 	if !parser.done() {
 		character, _ := utf8.DecodeRuneInString(parser.source[parser.index:])
 		return nil, parser.errorf("予期しない文字「%c」があります", character)
-	}
-	for _, root := range collection.games {
-		collapseMainLineEndMarker(root)
-	}
-	if countNodes(collection.games) > maximumGameTreeNodes {
-		return nil, &inputSizeLimitError{cause: parser.errorf("棋譜の局面数が多すぎます")}
 	}
 	return collection, nil
 }
@@ -111,15 +119,16 @@ func countNodes(roots []*node) int {
 }
 
 type treeParser struct {
-	source string
-	index  int
-	depth  int
-	nodes  int
+	source    string
+	index     int
+	depth     int
+	nodes     int
+	nodeLimit int
 }
 
 func (parser *treeParser) gameTree() (*node, error) {
 	if parser.depth >= maximumGameTreeDepth {
-		return nil, &inputSizeLimitError{cause: parser.errorf("変化の入れ子が深すぎます")}
+		return nil, &inputSizeLimitError{kind: inputDepthLimit, cause: parser.errorf("変化の入れ子が深すぎます")}
 	}
 	parser.depth++
 	defer func() { parser.depth-- }()
@@ -159,8 +168,8 @@ func (parser *treeParser) gameTree() (*node, error) {
 }
 
 func (parser *treeParser) node() (*node, error) {
-	if parser.nodes >= maximumParsedGameTreeNodes {
-		return nil, &inputSizeLimitError{cause: parser.errorf("棋譜の局面数が多すぎます")}
+	if parser.nodes >= parser.nodeLimit {
+		return nil, &inputSizeLimitError{kind: inputNodeLimit, cause: parser.errorf("棋譜の局面数が多すぎます")}
 	}
 	if err := parser.take(';'); err != nil {
 		return nil, err

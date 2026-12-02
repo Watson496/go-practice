@@ -809,24 +809,7 @@ func (session *Session) playWithNode(coordinate string, importing bool, deadSton
 
 	before := append([]string(nil), session.grid...)
 	session.grid[point] = session.currentPlayer
-	opponent := OtherColor(session.currentPlayer)
-	var capturedPoints []int
-	checked := make(map[int]bool)
-	for _, neighbor := range session.neighbors(point) {
-		if session.grid[neighbor] != opponent || checked[neighbor] {
-			continue
-		}
-		stones, liberties := session.groupAt(neighbor)
-		for _, stone := range stones {
-			checked[stone] = true
-		}
-		if len(liberties) == 0 {
-			capturedPoints = append(capturedPoints, stones...)
-			for _, stone := range stones {
-				session.grid[stone] = ""
-			}
-		}
-	}
+	capturedPoints := captureAdjacentOpponents(session.size, session.grid, point, session.currentPlayer)
 	_, liberties := session.groupAt(point)
 	if len(liberties) == 0 {
 		session.grid = before
@@ -1564,7 +1547,7 @@ func setProperty(properties []SGFProperty, ident, value string) []SGFProperty {
 }
 
 func (session *Session) rebuildCurrentLine() error {
-	moves, err := treePath(session.treeNodes, session.currentNodeID)
+	moves, err := treePath(session.treeNodes, session.currentNodeID, "root")
 	if err != nil {
 		return err
 	}
@@ -2257,8 +2240,7 @@ func ValidateAuxiliarySGFProperty(property SGFProperty, boardSize int) error {
 			if value == "" && (property.Ident == "DD" || property.Ident == "VW" || property.Ident == "TB" || property.Ident == "TW") {
 				continue
 			}
-			parts := strings.Split(value, ":")
-			if len(parts) > 2 || !validSGFPoint(parts[0], boardSize) || (len(parts) == 2 && (!validSGFPoint(parts[1], boardSize) || parts[1][0] < parts[0][0] || parts[1][1] < parts[0][1])) {
+			if _, _, _, _, ok := coord.SGFPointRange(value, boardSize); !ok {
 				return fmt.Errorf("プロパティ%sの座標%qが不正です", property.Ident, value)
 			}
 		case property.Ident == "LB":
@@ -2305,7 +2287,8 @@ func ValidateAuxiliarySGFProperty(property SGFProperty, boardSize int) error {
 }
 
 func validSGFPoint(value string, boardSize int) bool {
-	return len(value) == 2 && value[0] >= 'a' && value[0] < 'a'+byte(boardSize) && value[1] >= 'a' && value[1] < 'a'+byte(boardSize)
+	x, y, ok := coord.ParseSGFPoint(value)
+	return ok && x < boardSize && y < boardSize
 }
 
 func validUnsignedInteger(value string) bool {
@@ -2555,10 +2538,10 @@ func validateResultForBoard(result Result, boardSize int) error {
 	return nil
 }
 
-func treePath(nodes map[string]TreeNode, currentID string) ([]Move, error) {
+func treePath(nodes map[string]TreeNode, currentID, ancestorID string) ([]Move, error) {
 	var reversed []Move
 	seen := make(map[string]bool)
-	for currentID != "root" {
+	for currentID != ancestorID {
 		if seen[currentID] {
 			return nil, errors.New(gameTreeCycleMessage)
 		}
@@ -2612,10 +2595,6 @@ func (session *Session) coordinates(points []int) []string {
 	}
 	sort.Strings(result)
 	return result
-}
-
-func (session *Session) neighbors(point int) []int {
-	return pointNeighbors(session.size, point)
 }
 
 func pointNeighbors(size, point int) []int {
