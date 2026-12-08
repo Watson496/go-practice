@@ -23,6 +23,10 @@ func josekiTools() []map[string]any {
 	search := josekiInputSchema(josekiRequestType("search_joseki"))
 	detail := josekiInputSchema(josekiRequestType("get_joseki"))
 	return []map[string]any{
+		toolWithInputSchema("validate_joseki_distribution", "定石候補の配分JSONを検証", "get_josekiで調べた外部SGFの分岐に対して配分JSONを作り、このツールで検証する。versionは1、branchesの各要素はprefix（SGF座標の着手列）またはnode（get_josekiの資料内局面番号）、必要に応じてgame（棋譜番号）、candidates（movesとshare_bpsの組）を指定する。share_bpsは局面ごとに合計10000。検証済みJSONを返す。", objectSchema(map[string]any{
+			"file":         map[string]any{"type": "integer", "description": "get_josekiで指定する外部資料の番号。"},
+			"distribution": map[string]any{"type": "string", "description": "検証する配分JSONの文字列。"},
+		}, []string{"file", "distribution"}), true, false),
 		toolWithInputSchema("search_joseki", "定石・布石資料を探す", "登録済みの外部SGFを盤面、着手列、語句のいずれかで探す。局所を調べるときはregionで比較する交点を指定する。結果のreferenceをget_josekiに渡す。", search, true, false),
 		toolWithInputSchema("get_joseki", "定石・布石資料の変化と解説を取得", "資料の前後の手順・分岐・解説・出典を取得する。compareで実戦や仮の盤面との差を確認できる。子局面を開くにはreferenceのnodeを返された子局面番号に変更する。", detail, true, false),
 	}

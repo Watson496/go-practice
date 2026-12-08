@@ -485,6 +485,7 @@ func (server *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/agent/analyze", server.analyzeAgentPosition)
 	mux.HandleFunc("POST /api/agent/joseki/search", server.searchJoseki)
 	mux.HandleFunc("POST /api/agent/joseki/detail", server.getJoseki)
+	mux.HandleFunc("POST /api/agent/joseki/distribution", server.validateJosekiDistribution)
 	mux.HandleFunc("POST /api/agent/variations", server.addAgentVariation)
 	validPaths := http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		if !httpboundary.ValidURLPath(request.URL.Path) {

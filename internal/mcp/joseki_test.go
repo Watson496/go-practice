@@ -62,6 +62,12 @@ func Test定石資料を実戦の手順で探して詳細を取得する(t *test
 		detail.ActualTurn == "" {
 		t.Fatalf("資料の詳細：%+v", detail)
 	}
+	distribution := `{"version":1,"branches":[{"node":2,"candidates":[{"moves":["cd"],"share_bps":10000}]}]}`
+	var validated struct{ Version int }
+	call("validate_joseki_distribution", `{"file":0,"distribution":`+strconv.Quote(distribution)+`}`, &validated)
+	if validated.Version != 1 {
+		t.Fatalf("検証後の配分JSON：%+v", validated)
+	}
 }
 
 func Test定石資料の詳細取得でHTTPの拒否をツールエラーとして返す(t *testing.T) {

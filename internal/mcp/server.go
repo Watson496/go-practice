@@ -1109,6 +1109,8 @@ func (s *server) executeValidatedTool(ctx context.Context, name string, argument
 		return s.http(ctx, http.MethodPost, "/api/agent/joseki/search", arguments)
 	case "get_joseki":
 		return s.http(ctx, http.MethodPost, "/api/agent/joseki/detail", arguments)
+	case "validate_joseki_distribution":
+		return s.http(ctx, http.MethodPost, "/api/agent/joseki/distribution", arguments)
 	case "select_position":
 		return s.http(ctx, http.MethodPost, "/api/agent/navigation", arguments)
 	case "analyze_position":

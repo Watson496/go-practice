@@ -106,3 +106,24 @@ func (server *Server) getJoseki(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, result)
 }
+
+func (server *Server) validateJosekiDistribution(w http.ResponseWriter, r *http.Request) {
+	var input struct {
+		File         *int   `json:"file"`
+		Distribution string `json:"distribution"`
+	}
+	if err := decodeJSON(r, &input); err != nil {
+		writeError(w, decodeJSONErrorStatus(err), err.Error())
+		return
+	}
+	if input.File == nil {
+		writeError(w, http.StatusBadRequest, "資料番号を指定してください")
+		return
+	}
+	result, err := server.joseki.ValidateDistribution(*input.File, []byte(input.Distribution))
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, result)
+}
