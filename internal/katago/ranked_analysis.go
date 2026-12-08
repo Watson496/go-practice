@@ -17,7 +17,10 @@ func (player Player) AnalyzeRankedPosition(ctx context.Context, position game.Sn
 		queries := make([]query, len(analysis.AfterMoves))
 		for i, coordinate := range analysis.AfterMoves {
 			q := request
-			q.ID, q.MaxVisits = coordinate, 4
+			q.ID, q.MaxVisits = coordinate, analysis.AfterMoveVisits
+			if q.MaxVisits == 0 {
+				q.MaxVisits = 4
+			}
 			q.OverrideSettings = map[string]any{"ignorePreRootHistory": false}
 			q.Moves = append(slices.Clone(request.Moves), move{position.CurrentPlayer, coordinate})
 			q.AnalyzeTurns = []int{len(q.Moves)}

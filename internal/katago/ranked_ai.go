@@ -11,6 +11,7 @@ import (
 
 	"go-practice/internal/coordinate"
 	"go-practice/internal/game"
+	"go-practice/internal/joseki"
 )
 
 const rankedEvaluationMass = .99
@@ -36,9 +37,10 @@ func (selection AIMoveSelection) Candidates() []game.AICandidate {
 
 // RankedAnalysisRequest は着手選択に必要なKataGoの解析を指定する。
 type RankedAnalysisRequest struct {
-	Profile      string
-	AfterMoves   []string
-	AllowedMoves []string
+	Profile         string
+	AfterMoves      []string
+	AfterMoveVisits int
+	AllowedMoves    []string
 }
 
 // RankedAnalysis は着手選択に使う解析結果を保持する。
@@ -54,7 +56,7 @@ type RankedPositionAnalyzer interface {
 	AnalyzeRankedPosition(context.Context, game.Snapshot, RankedAnalysisRequest) (RankedAnalysis, error)
 }
 
-func selectRankedMove(ctx context.Context, analyzer RankedPositionAnalyzer, position game.Snapshot, rank int, draw func() float64) (AIMoveSelection, error) {
+func selectRankedMove(ctx context.Context, analyzer RankedPositionAnalyzer, position game.Snapshot, rank int, draw func() float64, matches ...joseki.PlayMatch) (AIMoveSelection, error) {
 	size := position.BoardSize
 	profile := "rank_" + strconv.Itoa(min(rank, weakestHumanSLRank)) + "k"
 	if rank <= 0 {
@@ -130,6 +132,11 @@ func selectRankedMove(ctx context.Context, analyzer RankedPositionAnalyzer, posi
 		if draw() < passProbability {
 			selected.CandidateRecords = candidates
 			return selected, nil
+		}
+	}
+	if len(matches) != 0 && !enginePass && !replyToPass {
+		if err := applyJosekiWeights(ctx, analyzer, position, candidates, top, rank, matches[0]); err != nil {
+			return AIMoveSelection{}, err
 		}
 	}
 	selected.CandidateRecords = candidates

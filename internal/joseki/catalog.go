@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 
 	"go-practice/internal/sgf"
 )
@@ -31,16 +32,20 @@ var (
 )
 
 type registration struct {
-	Path  string
-	Scope string
-	Games map[int]string
+	Play       bool
+	Typicality string
+	Path       string
+	Scope      string
+	Games      map[int]string
 }
 
 type source struct {
-	name  string
-	scope string
-	games map[int]string
-	nodes []sgf.ReferenceNode
+	name            string
+	scope           string
+	games           map[int]string
+	nodes           []sgf.ReferenceNode
+	shares          map[int]share
+	playScopePoints map[int][]int
 }
 
 type LoadError struct {
@@ -49,8 +54,12 @@ type LoadError struct {
 }
 
 type Catalog struct {
-	files  []source
-	Errors []LoadError
+	files            []source
+	play             []playEntry
+	nextDistribution int
+	typicalityMu     sync.Mutex
+	typicalityCache  map[string][]TypicalMove
+	Errors           []LoadError
 }
 
 func validScope(scope string) bool {
@@ -60,7 +69,11 @@ func validScope(scope string) bool {
 // Load は設定ファイルから資料を読み込む。ファイルごとの読み込みエラーはカタログに残す。
 func Load(configPath string) (*Catalog, error) {
 	catalog := &Catalog{}
+	if err := catalog.addBundledPlay(); err != nil {
+		return nil, err
+	}
 	if configPath == "" {
+		catalog.prepareTypicality()
 		return catalog, nil
 	}
 	f, err := os.Open(configPath)
@@ -109,6 +122,8 @@ func Load(configPath string) (*Catalog, error) {
 		switch {
 		case err != nil:
 			catalog.recordError(path, err)
+		case info.IsDir() && entry.Typicality != "":
+			catalog.recordError(path, fmt.Errorf("配分JSONはSGFファイル単位で指定してください"))
 		case info.IsDir():
 			resolved, err := filepath.EvalSymlinks(path)
 			if err != nil {
@@ -127,11 +142,15 @@ func Load(configPath string) (*Catalog, error) {
 				return nil
 			})
 		case info.Mode().IsRegular():
+			if entry.Typicality != "" && !filepath.IsAbs(entry.Typicality) {
+				entry.Typicality = filepath.Join(filepath.Dir(configPath), entry.Typicality)
+			}
 			catalog.add(path, filepath.Base(path), entry)
 		default:
 			catalog.recordError(path, fmt.Errorf("通常のファイルまたはディレクトリを指定してください"))
 		}
 	}
+	catalog.prepareTypicality()
 	return catalog, nil
 }
 
@@ -156,7 +175,17 @@ func (catalog *Catalog) add(path, name string, entry registration) {
 		catalog.recordError(path, err)
 		return
 	}
-	catalog.files = append(catalog.files, source{name: name, scope: entry.Scope, games: entry.Games, nodes: nodes})
+	file := source{name: name, scope: entry.Scope, games: entry.Games, nodes: nodes}
+	catalog.files = append(catalog.files, file)
+	if entry.Play {
+		if entry.Typicality != "" {
+			if err := catalog.loadDistribution(&file, entry.Typicality); err != nil {
+				catalog.recordError(entry.Typicality, err)
+				file.shares = nil
+			}
+		}
+		catalog.addPlay(file)
+	}
 }
 
 func (file source) scopeFor(node sgf.ReferenceNode) string {
@@ -164,4 +193,24 @@ func (file source) scopeFor(node sgf.ReferenceNode) string {
 		return scope
 	}
 	return file.scope
+}
+
+func (catalog *Catalog) loadDistribution(file *source, path string) error {
+	input, err := os.Open(path)
+	if err != nil {
+		return err
+	}
+	defer input.Close()
+	data, err := io.ReadAll(io.LimitReader(input, maximumConfigBytes+1))
+	if err != nil {
+		return err
+	}
+	if len(data) > maximumConfigBytes {
+		return errConfigTooLarge
+	}
+	distribution, err := decodeDistribution(data)
+	if err != nil {
+		return err
+	}
+	return attachDistribution(file, distribution, &catalog.nextDistribution)
 }

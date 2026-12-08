@@ -1,0 +1,134 @@
+(;GM[1]FF[4]SZ[13]
+(;B[jj];W[dd](;B[dj];W[jd])(;B[jd];W[dj]))
+(;B[jj];W[jd];B[dd];W[dj])
+(;B[jd];W[dd];B[kj];W[cj])
+(;B[jd];W[dj];B[kj];W[cd])
+(;B[jd];W[kc];B[kd];W[jc];B[ic];W[ib];B[hc];W[hb];B[gc])
+(;B[kj])
+(;B[kk]))
+(;GM[1]FF[4]SZ[13];B[jd];W[dj];B[jj];W[dd]
+  (;B[ck];W[cj];B[dk];W[ej];B[ek])
+  (;B[fk]
+    (;W[ch])
+    (;W[cg])
+    (;W[kk];B[kj];W[jk];B[ik])))
+(;GM[1]FF[4]SZ[13];B[kd];W[dc];B[jk];W[dk];B[ic];W[kj];B[kk];W[li];B[lk];W[kf];B[kh];W[lh])
+(;GM[1]FF[4]SZ[13];B[kd];W[dc];B[jk];W[dk];B[ic];W[kj];B[kk];W[li];B[jj];W[ke];B[je];W[kf];B[ld];W[ji])
+(;GM[1]FF[4]SZ[13];B[kd];W[dd];B[jk];W[dj];B[fc];W[cf];B[id]
+  (;W[ki])
+  (;W[ji]))
+(;GM[1]FF[4]SZ[13];B[kd];W[dc];B[jk];W[dk];B[ic];W[kj];B[kk];W[li];B[kh]
+  (;W[jj];B[ij])
+  (;W[lk]BM[1];B[jj]))
+(;GM[1]FF[4]SZ[13];B[kd]
+  (;W[dc];B[dk](;W[ci])(;W[kk]))
+  (;W[dj](;B[dc];W[kj])(;B[jk]))
+  (;W[jj];B[dc];W[cj]))
+(;GM[1]FF[4]SZ[13];B[jd]
+  (;W[dc];B[kj];W[dk])
+  (;W[dj];B[jk]))
+(;GM[1]FF[4]SZ[13];B[dc];W[cj];B[kd];W[kj];B[ce];W[ic](;B[gc];W[kc];B[lc](;W[jd])(;W[lb]BM[1];B[jc]))(;B[je]))
+(;GM[1]FF[4]SZ[13];B[dc];W[cj];B[kd];W[kj];B[cf];W[ic](;B[gc];W[kc];B[lc](;W[jd])(;W[lb]BM[1];B[jc]))(;B[je]))
+(;GM[1]FF[4]SZ[13];B[kd];W[id](;B[ic])(;B[gc];W[kc](;B[lc];W[jc])(;B[jc])))
+(;GM[1]FF[4]SZ[13];B[cd];W[jj];B[kd];W[dj];B[ch];W[id](;B[gc];W[kc](;B[lc];W[jc])(;B[jc]))(;B[ic]))
+(;GM[1]FF[4]SZ[13];B[dc];W[cj];B[kd];W[ce];B[jk]
+  (;W[ic];B[gc];W[kc];B[lc];W[jd])
+  (;W[id](;B[gc];W[kc](;B[lc];W[jc])(;B[jc]))(;B[ic])))
+(;GM[1]FF[4]SZ[13]AB[kd][gc][lc]AW[id][kc][jc]PL[B]
+  (;B[le])
+  (;B[kg]))
+(;GM[1]FF[4]SZ[13]AB[cd][kd][ch][gc][lc]AW[jj][dj][id][kc][jc]PL[B]
+  (;B[le])
+  (;B[kg]))
+(;GM[1]FF[4]SZ[13]AB[dc][kd][ce][gc][lc]AW[cj][kj][ic][kc][jd]PL[B]
+  (;B[ke])
+  (;B[kb]))
+(;GM[1]FF[4]SZ[13]AB[dc][kd][cf][gc][lc]AW[cj][kj][ic][kc][jd]PL[B]
+  (;B[ke])
+  (;B[kb]))
+(;GM[1]FF[4]SZ[13]AB[dc][kd][ch]AW[jj][dj][id]PL[B]
+  (;B[ic])
+  (;B[gc];W[kc];B[lc];W[jc]
+  (;B[le])
+  (;B[kg]))
+  (;B[jf])
+  (;B[kf]))
+(;GM[1]FF[4]SZ[13]AB[dc][kd][ce]AW[cj][kj][id]PL[B]
+  (;B[ic])
+  (;B[gc];W[kc];B[lc];W[jc]
+  (;B[le])
+  (;B[kg]))
+  (;B[kf]))
+(;GM[1]FF[4]SZ[13]AB[dd][kd][ki]AW[jk][cj][ic]PL[B]
+  (;B[gc];W[kc];B[lc]
+  (;W[jd]
+  (;B[ke])
+  (;B[kb]))
+  (;W[lb]BM[1]))
+  (;B[je]))
+(;GM[1]FF[4]SZ[13];B[kd]
+  (;W[dc]
+  (;B[dk])
+  (;B[jk])
+  (;B[dj]
+  (;W[jk])
+  (;W[kk])
+  (;W[jj]))
+  (;B[ck]
+  (;W[jk])
+  (;W[kk])
+  (;W[jj])
+  (;W[kj])))
+  (;W[dd])
+  (;W[dj])
+  (;W[jj])
+  (;W[cc]
+  (;B[jk]
+  (;W[ck])
+  (;W[dk]))
+  (;B[cj])
+  (;B[jj]))
+  (;W[cj]
+  (;B[jk]
+  (;W[dc])
+  (;W[dd]))
+  (;B[cd])
+  (;B[jj])
+  (;B[dc])))
+(;GM[1]FF[4]SZ[13]AB[dc][kd][jk]AW[dj][ce][ic]PL[B](;B[gc])(;B[jf])(;B[je]))
+(;GM[1]FF[4]SZ[13]AB[dc][kd][cf]AW[cj][jj][ic]PL[B](;B[gc])(;B[jf])(;B[je]))
+(;GM[1]FF[4]SZ[13]AB[dc][kd][ce]AW[jj][cj][ic]PL[B](;B[gc])(;B[jf])(;B[je]))
+(;GM[1]FF[4]SZ[13]AB[dd][kd][kh]AW[dj][jj][ic]PL[B](;B[gc];W[kc];B[lc];W[jd])(;B[je]))
+(;GM[1]FF[4]SZ[13]AB[dd][kd][kh]AW[jj][cj][ic]PL[B](;B[gc];W[kc];B[lc];W[jd])(;B[je]))
+(;GM[1]FF[4]SZ[13]AB[dd][kd][ji]AW[jk][cj][ic]PL[B](;B[gc];W[kc];B[lc];W[jd])(;B[jf])(;B[je]))
+(;GM[1]FF[4]SZ[13]AB[dc][kd][ce]AW[cj][jj][id]PL[B](;B[gc])(;B[ic])(;B[ie])(;B[jf])(;B[kf]))
+(;GM[1]FF[4]SZ[13]AB[dc][kd][cf]AW[cj][jj][id]PL[B](;B[gc])(;B[ic])(;B[ie])(;B[jf])(;B[kf]))
+(;GM[1]FF[4]SZ[13]AB[dc][kd][jk]AW[dj][ce][id]PL[B](;B[gc];W[kc])(;B[ic])(;B[ie])(;B[jf])(;B[kf]))
+(;GM[1]FF[4]SZ[13]AB[dc][kd][ce]AW[dj][jj][id]PL[B](;B[gc])(;B[ic])(;B[ie])(;B[jf])(;B[kf]))
+(;GM[1]FF[4]SZ[13]AB[dd][kd][kh]AW[jj][dj][id]PL[B](;B[gc];W[kc])(;B[ic])(;B[ie]))
+(;GM[1]FF[4]SZ[13]AB[kd][jk]AW[dj][id]PL[B](;B[gc];W[kc];B[lc];W[jc])(;B[ic])(;B[ie])(;B[jf])(;B[kf]))
+(;GM[1]FF[4]SZ[13]AB[dk][kj][ke][id][hd]AW[jc][cd][ci][ic]PL[W];W[gc])
+(;GM[1]FF[4]SZ[13]AB[dj][dd][ke][id][hd]AW[jk][jc][kh][ic]PL[W];W[gc])
+(;GM[1]FF[4]SZ[13]AB[cd][dk][ke][id][hd]AW[jc][jk][kh][ic]PL[W];W[gc])
+(;GM[1]FF[4]SZ[13]AB[dj][jj][ke][id][hd]AW[jc][cd][ch][ic]PL[W];W[gc])
+(;GM[1]FF[4]SZ[13]AB[ke][id][hd]AW[jc][ic]PL[W];W[gc])
+(;GM[1]FF[4]SZ[13]AB[cd][jk][ke][id][hd]AW[jc][ck][jh][ic]PL[W];W[gc])
+(;GM[1]FF[4]SZ[13]AB[jd]AW[hc]PL[B];B[kg])
+(;GM[1]FF[4]SZ[13]AB[cc][jd][ik]AW[cj][kj][hc]PL[B];B[kg];W[kc];B[jc])
+(;GM[1]FF[4]SZ[13]AB[dj][jd][ij][kk]AW[cd][kj][ch][hc]PL[B];B[kg];W[kc];B[jc])
+(;GM[1]FF[4]SZ[13]AB[dj][jd][ik]AW[cd][kj][hc]PL[B];B[kg];W[kc];B[jc])
+(;GM[1]FF[4]SZ[13]AB[dj][jd]AW[ce][hc]PL[B];B[kg];W[kc];B[jc])
+(;GM[1]FF[4]SZ[13]AB[dj][jd][ce][ch]AW[jk][dc][ed][hc]PL[B];B[kg];W[kc];B[jc])
+(;GM[1]FF[4]SZ[13]AB[jd][dj][cg]AW[dd][jj][hc]PL[B];B[kg];W[kc];B[jc])
+(;GM[1]FF[4]SZ[13]AB[jd][kj][hk]AW[dj][cd][hc]PL[B];B[kg];W[kc];B[jc])
+(;GM[1]FF[4]SZ[13]AB[jd][ce][ci][ik]AW[dk][kj][ej][hc]PL[B];B[kg];W[kc];B[jc])
+(;GM[1]FF[4]SZ[13]AB[jd][ce][ek][ch]AW[kj][cj][dc][hc]PL[B];B[kg];W[kc];B[jc])
+(;GM[1]FF[4]SZ[13]AB[jd][cj][ik]AW[kj][cd][hc]PL[B];B[kg];W[kc];B[jc])
+(;GM[1]FF[4]SZ[13]AB[jd][cj][df][cc]AW[kj][ek][ec][hc]PL[B];B[kg];W[kc];B[jc])
+(;GM[1]FF[4]SZ[13]AB[jj][jd][fk][hk]AW[dc][dk][di][hc]PL[B];B[kg];W[kc];B[jc])
+(;GM[1]FF[4]SZ[13]AB[jj][jd][fk][dl]AW[dj][dc][ch][hc]PL[B];B[kg];W[kc];B[jc])
+(;GM[1]FF[4]SZ[13]AB[jj][jd][fk][ik]AW[dj][dc][ch][hc]PL[B];B[kg];W[kc];B[jc])
+(;GM[1]FF[4]SZ[13]AB[jd][fk][kj][ij]AW[dj][ch][dc][hc]PL[B];B[hd];W[gd](;B[he])(;B[ic]))
+(;GM[1]FF[4]SZ[13]AB[jd][kj][ik]AW[dc][dk][hc]PL[B];B[hd];W[gd](;B[he])(;B[ic]))
+(;GM[1]FF[4]SZ[13]AB[jd][kj][fk][fi]AW[dj][dc][ch][hc]PL[B];B[hd];W[gd];B[he])
+(;GM[1]FF[4]SZ[13]AB[jd][kj][hk]AW[dd][dk][hc]PL[B];B[hd];W[gd];B[he])

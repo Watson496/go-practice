@@ -485,6 +485,7 @@ func (server *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/agent/analyze", server.analyzeAgentPosition)
 	mux.HandleFunc("POST /api/agent/joseki/search", server.searchJoseki)
 	mux.HandleFunc("POST /api/agent/joseki/detail", server.getJoseki)
+	mux.HandleFunc("POST /api/agent/joseki/distribution", server.validateJosekiDistribution)
 	mux.HandleFunc("POST /api/agent/variations", server.addAgentVariation)
 	validPaths := http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		if !httpboundary.ValidURLPath(request.URL.Path) {
@@ -1985,7 +1986,7 @@ func (server *Server) applyAIMove(flight *aiMoveFlight, stored *storedGame, snap
 func (server *Server) selectAIMove(ctx context.Context, position game.Snapshot, level int) (string, game.AIDecision, error) {
 	ctx, cancel := context.WithTimeout(ctx, kataGoOperationTimeout)
 	defer cancel()
-	selection, err := katago.SelectMoveDetails(ctx, server.analyzer, position, level)
+	selection, err := katago.SelectMoveDetails(ctx, server.analyzer, position, level, server.joseki.MatchPlay(position))
 	if err != nil {
 		return "", game.AIDecision{}, err
 	}
