@@ -7,6 +7,7 @@ import (
 
 	"go-practice/internal/coordinate"
 	"go-practice/internal/game"
+	"go-practice/internal/joseki"
 )
 
 type rankedAnalysisStub func(RankedAnalysisRequest) RankedAnalysis
@@ -110,5 +111,132 @@ func Test候補の重みの比に従って抽選する(t *testing.T) {
 	}
 	if left, right := drawRankedCandidate(candidates, .24), drawRankedCandidate(candidates, .25); left != "A1" || right != "B1" {
 		t.Fatalf("抽選境界前後の着手 = %s、%s", left, right)
+	}
+}
+
+func Test定石補正後に全候補から一度抽選する(t *testing.T) {
+	position := game.Snapshot{BoardSize: 5, CurrentPlayer: "W"}
+	policy := make([]float64, 26)
+	policy[0], policy[24] = .5, .5
+	analyzer := rankedAnalysisStub(func(request RankedAnalysisRequest) RankedAnalysis {
+		if len(request.AfterMoves) > 0 {
+			if request.AfterMoveVisits != 8 {
+				t.Fatalf("定石候補の評価訪問数 = %d", request.AfterMoveVisits)
+			}
+			return RankedAnalysis{AfterMoveScores: []float64{0, 0}}
+		}
+		return RankedAnalysis{
+			Summary: Summary{Visits: rankedVisits, Ownership: make([]float64, 25),
+				Candidates: []CandidateSummary{{Move: "A5"}}},
+			Policy: policy, HumanPolicy: policy,
+		}
+	})
+	draws := 0
+	selection, err := selectRankedMove(t.Context(), analyzer, position, 20, func() float64 {
+		draws++
+		return .49
+	}, joseki.PlayMatch{Votes: map[string]int{"E1": 1}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if selection.SelectedMove != "E1" || draws != 1 {
+		t.Fatalf("着手 = %s、乱数の取得回数 = %d", selection.SelectedMove, draws)
+	}
+}
+
+func Test新王道進行で同梱の悪手を抽選前に減点する(t *testing.T) {
+	catalog, err := joseki.Load("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	session, err := game.NewConfiguredSession("新・王道進行", 9, 7.5, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, move := range []string{"F5", "D5", "E3"} {
+		if _, err := session.Play(move); err != nil {
+			t.Fatal(err)
+		}
+	}
+	position := session.Snapshot()
+	candidates := []game.AICandidate{{Coordinate: "F6", Weight: 1}, {Coordinate: "A1", Weight: 1}}
+	if err := applyJosekiWeights(t.Context(), nil, position, candidates, "A1", 20, catalog.MatchPlay(position)); err != nil {
+		t.Fatal(err)
+	}
+	if candidates[0].Weight != 0.8 || candidates[1].Weight != 1 {
+		t.Fatalf("補正後の候補 = %+v", candidates)
+	}
+}
+
+func Test定石手の割合と典型性の配分を隅ごとに適用する(t *testing.T) {
+	position := game.Snapshot{BoardSize: 19}
+	candidates := []game.AICandidate{
+		{Coordinate: "Q16", Weight: 1},
+		{Coordinate: "R16", Weight: 2},
+		{Coordinate: "Q17", Weight: 9},
+		{Coordinate: "D4", Weight: 1},
+		{Coordinate: "C4", Weight: 1},
+	}
+	match := joseki.PlayMatch{
+		Votes:   map[string]int{"Q16": 1, "R16": 1, "D4": 1},
+		Corners: map[string]int{"Q16": 18, "R16": 18, "D4": 342},
+		Typicality: []joseki.TypicalMove{
+			{Coordinate: "Q16", Group: "Q16", Weight: 3},
+			{Coordinate: "R16", Group: "Q16", Weight: 1},
+		},
+	}
+	analyzer := rankedAnalysisStub(func(request RankedAnalysisRequest) RankedAnalysis {
+		return RankedAnalysis{AfterMoveScores: make([]float64, len(request.AfterMoves))}
+	})
+	if err := applyJosekiWeights(t.Context(), analyzer, position, candidates, "Q16", 50, match); err != nil {
+		t.Fatal(err)
+	}
+
+	upperRight := candidates[0].Weight + candidates[1].Weight
+	lowerLeft := candidates[3].Weight
+	checks := []struct {
+		name      string
+		got, want float64
+	}{
+		{"右上の定石手の割合", upperRight / (upperRight + candidates[2].Weight), 0.9635372585008717},
+		{"右上の定石手内の配分", candidates[0].Weight / upperRight, .7495661611027725},
+		{"左下の定石手の割合", lowerLeft / (lowerLeft + candidates[4].Weight), 0.9756915056672478},
+	}
+	for _, check := range checks {
+		if math.Abs(check.got-check.want) > 1e-12 {
+			t.Errorf("%s = %g、期待値 %g", check.name, check.got, check.want)
+		}
+	}
+}
+
+// 低級位ほど定石外の手の基礎重みが増えても、定石手の最終割合を下げない。
+func Test低級位では定石外の基礎重みが増えても定石手の割合を引き上げる(t *testing.T) {
+	position := game.Snapshot{BoardSize: 9}
+	match := joseki.PlayMatch{Votes: map[string]int{"C7": 1, "E6": -1}}
+	previous := 0.0
+	for _, test := range []struct {
+		rank              int
+		otherWeight, want float64
+	}{
+		{-8, 3, 0.3616636588257379},
+		{20, 5, 0.6544486554792397},
+		{30, 10, 0.7900952155481709},
+		{39, 24, 0.8850860372264379},
+		{40, 25, 0.8936616473955559},
+		{41, 26, 0.9016909873184877},
+		{50, 100, 0.9519832210711068},
+	} {
+		candidates := []game.AICandidate{
+			{Coordinate: "C7", Weight: 1},
+			{Coordinate: "E6", Weight: test.otherWeight},
+		}
+		if err := applyJosekiWeights(t.Context(), nil, position, candidates, "C7", test.rank, match); err != nil {
+			t.Fatal(err)
+		}
+		got := candidates[0].Weight / (candidates[0].Weight + candidates[1].Weight)
+		if math.Abs(got-test.want) > 1e-12 || got <= previous {
+			t.Errorf("段級位尺度%dの定石手の割合 = %g、期待値 = %g、前の割合 = %g", test.rank, got, test.want, previous)
+		}
+		previous = got
 	}
 }

@@ -1985,7 +1985,7 @@ func (server *Server) applyAIMove(flight *aiMoveFlight, stored *storedGame, snap
 func (server *Server) selectAIMove(ctx context.Context, position game.Snapshot, level int) (string, game.AIDecision, error) {
 	ctx, cancel := context.WithTimeout(ctx, kataGoOperationTimeout)
 	defer cancel()
-	selection, err := katago.SelectMoveDetails(ctx, server.analyzer, position, level)
+	selection, err := katago.SelectMoveDetails(ctx, server.analyzer, position, level, server.joseki.MatchPlay(position))
 	if err != nil {
 		return "", game.AIDecision{}, err
 	}

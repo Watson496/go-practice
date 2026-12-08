@@ -13,6 +13,7 @@ import (
 
 	"go-practice/internal/ailevel"
 	"go-practice/internal/game"
+	"go-practice/internal/joseki"
 )
 
 type Player struct {
@@ -62,7 +63,7 @@ func analysisFileVersion(kind, path string) string {
 }
 
 // SelectMoveDetails は指定した段級位のAIの着手を選ぶ。
-func SelectMoveDetails(ctx context.Context, analyzer PositionAnalyzer, position game.Snapshot, level int) (AIMoveSelection, error) {
+func SelectMoveDetails(ctx context.Context, analyzer PositionAnalyzer, position game.Snapshot, level int, matches ...joseki.PlayMatch) (AIMoveSelection, error) {
 	rank, ok := ailevel.Rank(level)
 	if !ok {
 		return AIMoveSelection{}, ailevel.Validate(level)
@@ -72,7 +73,7 @@ func SelectMoveDetails(ctx context.Context, analyzer PositionAnalyzer, position 
 		return AIMoveSelection{}, fmt.Errorf("段級位AIの解析を利用できません")
 	}
 	random := rand.New(rand.NewSource(positionSeed(position)))
-	return selectRankedMove(ctx, ranked, position, rank, random.Float64)
+	return selectRankedMove(ctx, ranked, position, rank, random.Float64, matches...)
 }
 
 func (player Player) AnalyzePosition(ctx context.Context, position game.Snapshot, visits int) (Summary, error) {
